@@ -1,3 +1,5 @@
+name: kahoot2
+
 # Solo para desarrollo local.
 # En produccion se usa PostgreSQL nativo administrado con systemd.
 services:
@@ -12,7 +14,7 @@ services:
     ports:
       - "5433:5432"
     volumes:
-      - kahoot_pgdata:/var/lib/postgresql/data
+      - pgdata:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U kahoot_app -d kahoot_db_dev"]
       interval: 5s
@@ -20,4 +22,4 @@ services:
       retries: 10
 
 volumes:
-  kahoot_pgdata:
+  pgdata:
