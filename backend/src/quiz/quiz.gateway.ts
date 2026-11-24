@@ -7,9 +7,10 @@ import {
 import type { Server, Socket } from 'socket.io';
 
 const isDev = process.env.NODE_ENV !== 'production';
+const DEV_ORIGINS = ['http://localhost:3000', 'http://127.0.0.1:3000'];
 
 @WebSocketGateway({
-  cors: isDev ? { origin: 'http://localhost:3000', credentials: true } : undefined,
+  cors: isDev ? { origin: DEV_ORIGINS, credentials: true } : undefined,
 })
 export class QuizGateway implements OnGatewayConnection, OnGatewayDisconnect {
   @WebSocketServer()

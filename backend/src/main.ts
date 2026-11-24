@@ -3,11 +3,13 @@ import { ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module.js';
 
+const DEV_ORIGINS = ['http://localhost:3000', 'http://127.0.0.1:3000'];
+
 async function bootstrap(): Promise<void> {
   const app = await NestFactory.create(AppModule);
 
   if (process.env.NODE_ENV !== 'production') {
-    app.enableCors({ origin: 'http://localhost:3000', credentials: true });
+    app.enableCors({ origin: DEV_ORIGINS, credentials: true });
   }
 
   app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true }));
