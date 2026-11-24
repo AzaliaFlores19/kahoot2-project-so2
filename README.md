@@ -85,6 +85,11 @@ enruta `/api` y `/socket.io` al backend.
 | `pnpm exec prisma studio` | backend | explorador de datos |
 | `docker compose down -v` | backend | borra la base de datos local |
 
+> **Importante con Prisma:** usa siempre `pnpm exec prisma ...`. `npx prisma` descarga
+> la última versión (7/8), que ya no acepta `url` dentro de `schema.prisma`, y falla con
+> *"The datasource property `url` is no longer supported in schema files"*. El proyecto
+> está fijado en Prisma 6.19.3.
+
 ## Despliegue
 
 El servidor usa PostgreSQL nativo administrado con systemd, no contenedores.
