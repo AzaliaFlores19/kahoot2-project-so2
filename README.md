@@ -32,7 +32,11 @@ docs/       documentación y evidencias
 
 ## Desarrollo local
 
-### 1. Base de datos
+> **Etapa actual:** el frontend del prototipo funciona con **Supabase local en Docker**
+> (autenticación, tablas y puntaje en Postgres). El backend NestJS de la tabla anterior
+> se conectará en la siguiente fase; hasta entonces no hace falta levantarlo.
+
+### 1. Base de datos del backend (fase NestJS)
 
 ```bash
 cd backend
@@ -53,7 +57,26 @@ pnpm exec prisma migrate deploy
 pnpm start:dev           # http://127.0.0.1:4000
 ```
 
-### 3. Frontend
+### 3. Supabase local (prototipo)
+
+```bash
+cd ..                    # raíz del repo, donde vive supabase/
+supabase start           # API http://127.0.0.1:54321 · Studio http://127.0.0.1:54323
+supabase status          # copia la ANON_KEY
+```
+
+Crea `frontend/.env.local` a partir de `frontend/.env.example` con:
+
+```bash
+NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321
+NEXT_PUBLIC_SUPABASE_ANON_KEY=<ANON_KEY de supabase status>
+```
+
+`supabase start` aplica las migraciones de `supabase/migrations`, incluidos los datos
+demo: docente `docente@demo.com` / `demo1234` y sala `DEMO24`. Para reiniciar la base:
+`supabase db reset`.
+
+### 4. Frontend
 
 ```bash
 cd frontend
@@ -61,9 +84,9 @@ pnpm install
 pnpm dev                 # http://localhost:3000
 ```
 
-La variable `NEXT_PUBLIC_API_URL` (en `frontend/.env.local`) apunta al backend en
-desarrollo. En producción no se define: el frontend usa rutas relativas y Nginx
-enruta `/api` y `/socket.io` al backend.
+La variable `NEXT_PUBLIC_API_URL` (en `frontend/.env.local`) apunta al backend NestJS.
+En producción no se define: el frontend usa rutas relativas y Nginx enruta `/api` y
+`/socket.io` al backend.
 
 ## Puertos
 
