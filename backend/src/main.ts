@@ -8,6 +8,8 @@ const DEV_ORIGINS = ['http://localhost:3000', 'http://127.0.0.1:3000'];
 async function bootstrap(): Promise<void> {
   const app = await NestFactory.create(AppModule);
 
+  app.setGlobalPrefix('api');
+
   if (process.env.NODE_ENV !== 'production') {
     app.enableCors({ origin: DEV_ORIGINS, credentials: true });
   }
