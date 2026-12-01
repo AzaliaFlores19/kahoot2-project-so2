@@ -1,0 +1,259 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { Avatar } from "@/components/brand/avatar";
+import { TimerRing } from "@/components/game/timer-ring";
+import { ThemeToggle } from "@/components/layout/theme-toggle";
+import { AnswerFeedback } from "@/components/student/answer-feedback";
+import { LeaderboardOverlay } from "@/components/student/leaderboard-overlay";
+import { TimeUpOverlay } from "@/components/student/time-up-overlay";
+import { Spinner } from "@/components/ui/spinner";
+import { useCountdown } from "@/lib/hooks/use-countdown";
+import { submitAnswer } from "@/lib/supabase/answers";
+import { getPlayer, listPlayers } from "@/lib/supabase/players";
+import { getRoomQuestion } from "@/lib/supabase/rooms";
+import { LETTERS, ROOM_COLORS } from "@/lib/supabase/constants";
+import type { Player, Room } from "@/lib/supabase/types";
+import { parseOptions, elapsedMsSince } from "@/lib/supabase/utils";
+
+type SafeQuestion = {
+  question_id: string;
+  position: number;
+  prompt: string;
+  options: string[];
+  time_limit_seconds: number;
+};
+
+type AnswerResult = { correct: boolean; points: number };
+
+function mapSubmitError(code?: string): string {
+  switch (code) {
+    case "time_expired":
+      return "Se acabó el tiempo: la respuesta no fue aceptada.";
+    case "already_answered":
+      return "Ya habías respondido esta pregunta.";
+    case "question_not_current":
+      return "La pregunta cambió. Espera la siguiente...";
+    default:
+      return "No se pudo registrar tu respuesta.";
+  }
+}
+
+export function PlayView({
+  room,
+  nickname,
+  avatar,
+}: {
+  room: Room;
+  nickname: string;
+  avatar: string;
+}) {
+  const [question, setQuestion] = useState<SafeQuestion | null>(null);
+  const [questionError, setQuestionError] = useState<string | null>(null);
+  const [selected, setSelected] = useState<number | null>(null);
+  const [result, setResult] = useState<AnswerResult | null>(null);
+  const [me, setMe] = useState<Player | null>(null);
+  const [standings, setStandings] = useState<Player[]>([]);
+
+  const lockedRef = useRef(false);
+  const questionIdRef = useRef<string | null>(null);
+  const loadTimeRef = useRef(0);
+
+  const secondsLeft = useCountdown(
+    room.question_started_at,
+    question?.time_limit_seconds ?? 20
+  );
+  const timeUp = secondsLeft <= 0;
+
+  useEffect(() => {
+    let cancelled = false;
+
+    const load = async () => {
+      setQuestionError(null);
+      setSelected(null);
+      setResult(null);
+      lockedRef.current = false;
+
+      try {
+        const response = await getRoomQuestion(room.code);
+        if (cancelled) return;
+
+        if (!response.ok) {
+          setQuestion(null);
+          setQuestionError(response.error);
+          return;
+        }
+
+        if (response.question_id !== questionIdRef.current) {
+          questionIdRef.current = response.question_id;
+          loadTimeRef.current = Date.now();
+        }
+
+        setQuestion({
+          question_id: response.question_id,
+          position: response.position,
+          prompt: response.prompt,
+          options: parseOptions(response.options),
+          time_limit_seconds: response.time_limit_seconds,
+        });
+      } catch {
+        if (!cancelled) {
+          setQuestion(null);
+          setQuestionError("question_not_found");
+        }
+      }
+    };
+
+    void load();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [room.code, room.current_question]);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    const refresh = async () => {
+      try {
+        const [player, allPlayers] = await Promise.all([
+          getPlayer(room.id, nickname),
+          listPlayers(room.id),
+        ]);
+        if (cancelled) return;
+        setMe(player);
+        setStandings(allPlayers);
+      } catch {
+        // La clasificación se actualiza en el siguiente ciclo.
+      }
+    };
+
+    void refresh();
+    const interval = setInterval(() => void refresh(), 2000);
+
+    return () => {
+      cancelled = true;
+      clearInterval(interval);
+    };
+  }, [room.id, nickname]);
+
+  const pick = async (choiceIndex: number) => {
+    if (lockedRef.current || timeUp || !question) return;
+
+    lockedRef.current = true;
+    setSelected(choiceIndex);
+
+    const response = await submitAnswer({
+      roomCode: room.code,
+      nickname,
+      questionIndex: room.current_question,
+      choiceIndex,
+      timeTakenMs: elapsedMsSince(loadTimeRef.current),
+    });
+
+    if (!response.ok) {
+      setResult({ correct: false, points: 0 });
+      setQuestionError(mapSubmitError(response.error));
+      return;
+    }
+
+    setResult({ correct: response.is_correct ?? false, points: response.points ?? 0 });
+  };
+
+  return (
+    <div className="min-h-screen border-t-4 border-accent-fill">
+      <header className="sticky top-0 z-30 border-b border-line bg-canvas">
+        <div className="mx-auto flex h-14 max-w-3xl items-center justify-between gap-3 px-5 sm:px-6">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <Avatar avatarKey={avatar} size="sm" />
+            <span className="min-w-0 truncate text-sm font-medium">{nickname}</span>
+            <span className="code-chip shrink-0 text-[10px]">{room.code}</span>
+          </div>
+          <div className="flex shrink-0 items-center gap-3">
+            {me ? (
+              <span className="font-mono text-xs font-semibold tabular-nums text-accent">
+                {me.score} pts
+              </span>
+            ) : null}
+            <ThemeToggle />
+          </div>
+        </div>
+      </header>
+
+      <main className="mx-auto max-w-3xl px-5 pb-20 pt-8 sm:px-6">
+        {!question && !questionError ? <Spinner label="Cargando pregunta..." /> : null}
+
+        {!question && questionError ? (
+          <div className="rounded-xl border border-dashed border-line bg-surface/60 p-8 text-center">
+            <p className="text-sm font-medium">
+              {questionError === "room_not_active"
+                ? "Esperando la siguiente pregunta…"
+                : "Preparando la partida…"}
+            </p>
+          </div>
+        ) : null}
+
+        {question && !result && !timeUp ? (
+          <div key={question.question_id} className="animate-rise">
+            <div className="flex items-start justify-between gap-4">
+              <span className="eyebrow pt-2">
+                Pregunta {String(question.position).padStart(2, "0")}
+              </span>
+              <TimerRing
+                secondsLeft={secondsLeft}
+                totalSeconds={question.time_limit_seconds}
+              />
+            </div>
+
+            <h1 className="mt-8 font-display text-2xl font-semibold leading-[1.1] tracking-[-0.02em] sm:text-3xl">
+              {question.prompt}
+            </h1>
+
+            <div className="mt-8 grid gap-3 sm:grid-cols-2">
+              {question.options.map((option, index) => {
+                const color = ROOM_COLORS[index];
+
+                return (
+                  <button
+                    key={index}
+                    type="button"
+                    onClick={() => pick(index)}
+                    className={`rounded-xl p-5 text-left transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-canvas active:translate-y-px ${color.bg} ${color.text} ${color.hover} ${
+                      selected === index
+                        ? "ring-2 ring-ink ring-offset-2 ring-offset-canvas"
+                        : ""
+                    }`}
+                  >
+                    <span className="font-mono text-xs opacity-80">
+                      {LETTERS[index]}
+                    </span>
+                    <span className="mt-6 block text-lg font-semibold leading-snug">
+                      {option}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        ) : null}
+
+        {result ? (
+          <AnswerFeedback
+            correct={result.correct}
+            points={result.points}
+            score={me?.score ?? 0}
+            avatar={avatar}
+          />
+        ) : null}
+
+        {!result && timeUp && question && !room.show_leaderboard ? (
+          <TimeUpOverlay />
+        ) : null}
+      </main>
+
+      {room.show_leaderboard ? (
+        <LeaderboardOverlay code={room.code} nickname={nickname} players={standings} />
+      ) : null}
+    </div>
+  );
+}

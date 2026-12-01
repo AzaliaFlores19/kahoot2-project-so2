@@ -1,0 +1,26 @@
+[Unit]
+Description=Kahoot2 API (NestJS + Socket.IO)
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=kahoot
+Group=kahoot
+WorkingDirectory=/opt/kahoot/backend
+EnvironmentFile=/etc/kahoot/kahoot.env
+Environment=PORT=4000
+ExecStart=/usr/bin/node dist/main.js
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/kahoot
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=kahoot-api
+
+[Install]
+WantedBy=multi-user.target
