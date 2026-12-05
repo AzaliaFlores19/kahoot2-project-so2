@@ -1,64 +1,42 @@
-"use client";
+﻿"use client";
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Loader2, Lock, Mail } from "lucide-react";
-import { getSupabase } from "@/lib/supabase/client";
-import { DEMO } from "@/lib/supabase/constants";
+import { loginTeacher, registerTeacher } from "@/lib/api/auth";
+import { DEMO } from "@/lib/api/constants";
+import { useSession } from "@/lib/hooks/use-session";
 
 type Mode = "signin" | "signup";
 
-function mapAuthError(message: string): string {
-  if (message.includes("Invalid login")) return "Correo o contraseña incorrectos.";
-  if (message.includes("already registered")) return "Ese correo ya está registrado.";
-  return message;
-}
-
 export function TeacherAuthForm() {
   const router = useRouter();
+  const { refresh } = useSession();
   const [mode, setMode] = useState<Mode>("signin");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
     setError(null);
-    setNotice(null);
     setBusy(true);
 
     try {
-      const supabase = getSupabase();
-
       if (mode === "signup") {
-        const { data, error: signUpError } = await supabase.auth.signUp({
-          email,
-          password,
-        });
-        if (signUpError) throw signUpError;
-
-        if (data.session) {
-          router.replace("/docente");
-          return;
-        }
-
-        setNotice("Cuenta creada. Ya puedes iniciar sesión.");
-        setMode("signin");
+        await registerTeacher(email, password);
+        await refresh();
+        router.replace("/docente");
         return;
       }
 
-      const { error: signInError } = await supabase.auth.signInWithPassword({
-        email,
-        password,
-      });
-      if (signInError) throw signInError;
-
+      await loginTeacher(email, password);
+      await refresh();
       router.replace("/docente");
     } catch (caught) {
       const message = caught instanceof Error ? caught.message : "Algo salió mal";
-      setError(mapAuthError(message));
+      setError(message);
     } finally {
       setBusy(false);
     }
@@ -66,21 +44,14 @@ export function TeacherAuthForm() {
 
   const loginDemo = async () => {
     setError(null);
-    setNotice(null);
     setBusy(true);
 
     try {
-      const { error: authError } = await getSupabase().auth.signInWithPassword({
-        email: DEMO.teacherEmail,
-        password: DEMO.teacherPassword,
-      });
-
-      if (authError) {
-        setError("No se pudo iniciar la sesión demo. Intenta de nuevo.");
-        return;
-      }
-
+      await loginTeacher(DEMO.teacherEmail, DEMO.teacherPassword);
+      await refresh();
       router.replace("/docente");
+    } catch {
+      setError("No se pudo iniciar la sesión demo. Intenta de nuevo.");
     } finally {
       setBusy(false);
     }
@@ -89,7 +60,6 @@ export function TeacherAuthForm() {
   const switchMode = () => {
     setMode(mode === "signin" ? "signup" : "signin");
     setError(null);
-    setNotice(null);
   };
 
   return (
@@ -176,15 +146,6 @@ export function TeacherAuthForm() {
             className="rounded-lg border border-rose-500/20 bg-rose-500/10 px-3 py-2 text-sm text-rose-600 dark:text-rose-400"
           >
             {error}
-          </p>
-        ) : null}
-
-        {notice ? (
-          <p
-            role="status"
-            className="rounded-lg border border-emerald-500/20 bg-emerald-500/10 px-3 py-2 text-sm text-emerald-700 dark:text-emerald-400"
-          >
-            {notice}
           </p>
         ) : null}
 

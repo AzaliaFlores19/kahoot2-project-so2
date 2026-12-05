@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { ArrowLeft, ArrowRight, Loader2 } from "lucide-react";
 import { AvatarPicker, AVATAR_COUNT } from "@/components/brand/avatar";
-import { DEMO } from "@/lib/supabase/constants";
+import { DEMO } from "@/lib/api/constants";
 
 export type JoinValues = {
   code: string;

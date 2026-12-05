@@ -12,18 +12,20 @@ import { QuizCard } from "@/components/teacher/quiz-card";
 import { ConfirmModal } from "@/components/ui/confirm-modal";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Spinner } from "@/components/ui/spinner";
-import { getSupabase } from "@/lib/supabase/client";
+import { logoutTeacher } from "@/lib/api/auth";
 import {
   createQuiz,
   deleteQuiz,
   listQuizzes,
   type QuizWithCount,
-} from "@/lib/supabase/quizzes";
+} from "@/lib/api/quizzes";
+import { useSession } from "@/lib/hooks/use-session";
 
 const LOAD_ERROR = "No se pudieron cargar tus cuestionarios. Intenta de nuevo.";
 
 export default function QuizzesView() {
   const router = useRouter();
+  const { refresh } = useSession();
   const [quizzes, setQuizzes] = useState<QuizWithCount[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -90,9 +92,10 @@ export default function QuizzesView() {
   };
 
   const logout = async () => {
-    // Navegar primero evita que el guard de sesión redirija a /docente/login.
+    await logoutTeacher();
     router.replace("/");
-    await getSupabase().auth.signOut();
+    // Refresca el contexto ya en la página pública, sin guard de sesión.
+    void refresh();
   };
 
   return (

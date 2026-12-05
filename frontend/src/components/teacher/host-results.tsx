@@ -8,8 +8,8 @@ import { LogoLink } from "@/components/brand/logo";
 import { Podium } from "@/components/game/podium";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
 import { Spinner } from "@/components/ui/spinner";
-import { listPlayers } from "@/lib/supabase/players";
-import type { Player, Room } from "@/lib/supabase/types";
+import { listPlayers } from "@/lib/api/players";
+import type { Player, Room } from "@/lib/api/types";
 
 export function HostResults({
   room,

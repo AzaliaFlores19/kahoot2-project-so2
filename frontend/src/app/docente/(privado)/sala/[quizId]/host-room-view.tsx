@@ -4,7 +4,6 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Check, Copy, Home, LogOut, Trophy } from "lucide-react";
-import type { RealtimeChannel } from "@supabase/supabase-js";
 import { LogoLink } from "@/components/brand/logo";
 import { AppHeader } from "@/components/layout/app-header";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
@@ -14,10 +13,10 @@ import { HostResults } from "@/components/teacher/host-results";
 import { ConfirmModal } from "@/components/ui/confirm-modal";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Spinner } from "@/components/ui/spinner";
-import { listAnswers } from "@/lib/supabase/answers";
-import { listPlayers } from "@/lib/supabase/players";
-import { listQuestions } from "@/lib/supabase/questions";
-import { getQuiz } from "@/lib/supabase/quizzes";
+import { listAnswers } from "@/lib/api/answers";
+import { listPlayers } from "@/lib/api/players";
+import { listQuestions } from "@/lib/api/questions";
+import { getQuiz } from "@/lib/api/quizzes";
 import {
   advanceRoom,
   closeRoom,
@@ -25,9 +24,8 @@ import {
   getRoomById,
   setRoomLeaderboard,
   startRoom,
-} from "@/lib/supabase/rooms";
-import type { Answer, Player, Question, Quiz, Room } from "@/lib/supabase/types";
-import { getSupabase } from "@/lib/supabase/client";
+} from "@/lib/api/rooms";
+import type { Answer, Player, Question, Quiz, Room } from "@/lib/api/types";
 
 export default function HostRoomView() {
   const params = useParams<{ quizId: string }>();
@@ -48,12 +46,9 @@ export default function HostRoomView() {
 
   useEffect(() => {
     let cancelled = false;
-    let channel: RealtimeChannel | null = null;
     let poll: ReturnType<typeof setInterval> | null = null;
 
-    const subscribe = (roomId: string) => {
-      const supabase = getSupabase();
-
+    const watchRoom = (roomId: string) => {
       const refresh = () => {
         listPlayers(roomId)
           .then((rows) => {
@@ -65,40 +60,15 @@ export default function HostRoomView() {
             if (!cancelled) setAnswers(rows);
           })
           .catch(() => {});
-      };
-
-      channel = supabase
-        .channel(`host-room-${roomId}`)
-        .on(
-          "postgres_changes",
-          { event: "*", schema: "public", table: "players", filter: `room_id=eq.${roomId}` },
-          refresh
-        )
-        .on(
-          "postgres_changes",
-          { event: "*", schema: "public", table: "answers", filter: `room_id=eq.${roomId}` },
-          refresh
-        )
-        .on(
-          "postgres_changes",
-          { event: "UPDATE", schema: "public", table: "rooms", filter: `id=eq.${roomId}` },
-          (payload) => {
-            if (!cancelled) setRoom(payload.new as Room);
-          }
-        )
-        .subscribe();
-
-      refresh();
-
-      // Respaldo por si el WebSocket no entrega los cambios de la sala.
-      poll = setInterval(() => {
-        refresh();
         getRoomById(roomId)
           .then((fresh) => {
             if (!cancelled && fresh) setRoom(fresh);
           })
           .catch(() => {});
-      }, 3000);
+      };
+
+      refresh();
+      poll = setInterval(refresh, 2000);
     };
 
     const setup = async () => {
@@ -125,7 +95,7 @@ export default function HostRoomView() {
         }
 
         setRoom(targetRoom);
-        subscribe(targetRoom.id);
+        watchRoom(targetRoom.id);
       } catch {
         if (!cancelled) setLoadError("No se pudo preparar la sala.");
       }
@@ -136,7 +106,6 @@ export default function HostRoomView() {
     return () => {
       cancelled = true;
       if (poll) clearInterval(poll);
-      if (channel) getSupabase().removeChannel(channel);
     };
   }, [quizId]);
 
@@ -169,7 +138,7 @@ export default function HostRoomView() {
     if (!room) return;
     setActionError(null);
     try {
-      const updated = await advanceRoom(room.id, room.current_question, questions.length);
+      const updated = await advanceRoom(room.id);
       if (updated) setRoom(updated);
     } catch {
       setActionError("No se pudo avanzar de pregunta.");

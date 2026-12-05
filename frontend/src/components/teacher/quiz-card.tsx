@@ -1,8 +1,8 @@
-import Link from "next/link";
+﻿import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
 import { QuestionCountBadge } from "@/components/teacher/question-count-badge";
-import type { QuizWithCount } from "@/lib/supabase/quizzes";
-import { formatQuizDate } from "@/lib/supabase/utils";
+import type { QuizWithCount } from "@/lib/api/quizzes";
+import { formatQuizDate } from "@/lib/api/utils";
 
 export function QuizCard({
   quiz,

@@ -1,4 +1,4 @@
-import { MIN_QUESTIONS } from "@/lib/supabase/constants";
+import { MIN_QUESTIONS } from "@/lib/api/constants";
 
 export function QuestionCountBadge({ count }: { count: number }) {
   const valid = count >= MIN_QUESTIONS;

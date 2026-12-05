@@ -3,7 +3,7 @@
 import { Loader2, Play } from "lucide-react";
 import { Avatar } from "@/components/brand/avatar";
 import { RoomTicket } from "@/components/home/room-ticket";
-import type { Player } from "@/lib/supabase/types";
+import type { Player } from "@/lib/api/types";
 
 export function HostLobby({
   quizTitle,

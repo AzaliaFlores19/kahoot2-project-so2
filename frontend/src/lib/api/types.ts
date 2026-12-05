@@ -1,3 +1,15 @@
+export type Role = "DOCENTE" | "ESTUDIANTE";
+
+export type AuthUser = {
+  id: number;
+  email: string;
+  role: Role;
+};
+
+export type Session = {
+  user: AuthUser;
+};
+
 export type Quiz = {
   id: string;
   title: string;
