@@ -20,5 +20,98 @@ model User {
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
+  quizzes Quiz[]
+
   @@map("users")
+}
+
+/// Cuestionario creado por un docente.
+model Quiz {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  host_id     Int
+  title       String
+  description String?
+  created_at  DateTime @default(now()) @db.Timestamptz(6)
+
+  host      User       @relation(fields: [host_id], references: [id], onDelete: Cascade)
+  questions Question[]
+  rooms     Room[]
+
+  @@index([host_id])
+  @@map("quizzes")
+}
+
+/// Pregunta de un cuestionario. `position` es 1-based.
+model Question {
+  id                 String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  quiz_id            String   @db.Uuid
+  position           Int
+  prompt             String
+  options            Json     @default("[]")
+  correct_index      Int      @default(0) @db.SmallInt
+  time_limit_seconds Int      @default(20)
+  created_at         DateTime @default(now()) @db.Timestamptz(6)
+
+  quiz    Quiz     @relation(fields: [quiz_id], references: [id], onDelete: Cascade)
+  answers Answer[]
+
+  @@index([quiz_id, position])
+  @@map("questions")
+}
+
+/// Sala en vivo de un cuestionario. `current_question` es 0-based.
+model Room {
+  id                  String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  quiz_id             String    @db.Uuid
+  code                String    @unique
+  status              String    @default("lobby")
+  current_question    Int       @default(0)
+  question_started_at DateTime? @db.Timestamptz(6)
+  show_leaderboard    Boolean   @default(false)
+  created_at          DateTime  @default(now()) @db.Timestamptz(6)
+
+  quiz    Quiz     @relation(fields: [quiz_id], references: [id], onDelete: Cascade)
+  players Player[]
+  answers Answer[]
+
+  @@index([quiz_id])
+  @@map("rooms")
+}
+
+/// Estudiante anónimo dentro de una sala.
+model Player {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  room_id    String   @db.Uuid
+  nickname   String
+  score      Int      @default(0)
+  avatar     String?
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+
+  room    Room     @relation(fields: [room_id], references: [id], onDelete: Cascade)
+  answers Answer[]
+
+  @@unique([room_id, nickname])
+  @@index([room_id])
+  @@map("players")
+}
+
+/// Respuesta de un jugador. `is_correct` y `points_awarded` los calcula el servidor.
+model Answer {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  player_id      String   @db.Uuid
+  question_id    String   @db.Uuid
+  room_id        String   @db.Uuid
+  choice_index   Int      @db.SmallInt
+  is_correct     Boolean  @default(false)
+  points_awarded Int      @default(0)
+  time_taken_ms  Int?
+  created_at     DateTime @default(now()) @db.Timestamptz(6)
+
+  player   Player   @relation(fields: [player_id], references: [id], onDelete: Cascade)
+  question Question @relation(fields: [question_id], references: [id], onDelete: Cascade)
+  room     Room     @relation(fields: [room_id], references: [id], onDelete: Cascade)
+
+  @@unique([player_id, question_id])
+  @@index([room_id])
+  @@map("answers")
 }

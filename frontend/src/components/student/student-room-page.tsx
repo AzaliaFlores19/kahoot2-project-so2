@@ -10,10 +10,9 @@ import { JoinForm, type JoinValues } from "@/components/student/join-form";
 import { PlayView } from "@/components/student/play-view";
 import { StudentLobby } from "@/components/student/student-lobby";
 import { StudentResults } from "@/components/student/student-results";
-import { getSupabase } from "@/lib/supabase/client";
-import { joinRoom } from "@/lib/supabase/players";
-import { getRoomByCode, getRoomById } from "@/lib/supabase/rooms";
-import type { Room } from "@/lib/supabase/types";
+import { joinRoom } from "@/lib/api/players";
+import { getRoomByCode, getRoomById } from "@/lib/api/rooms";
+import type { Room } from "@/lib/api/types";
 
 export function StudentRoomPage() {
   const router = useRouter();
@@ -32,20 +31,8 @@ export function StudentRoomPage() {
     if (!roomId) return;
 
     let cancelled = false;
-    const supabase = getSupabase();
 
-    const channel = supabase
-      .channel(`student-room-${roomId}`)
-      .on(
-        "postgres_changes",
-        { event: "UPDATE", schema: "public", table: "rooms", filter: `id=eq.${roomId}` },
-        (payload) => {
-          if (!cancelled) setRoom(payload.new as Room);
-        }
-      )
-      .subscribe();
-
-    // Respaldo por si el WebSocket no entrega los cambios.
+    // La sala se refresca por sondeo: estado, jugadores y respuestas.
     const poll = setInterval(async () => {
       try {
         const fresh = await getRoomById(roomId);
@@ -58,7 +45,6 @@ export function StudentRoomPage() {
     return () => {
       cancelled = true;
       clearInterval(poll);
-      supabase.removeChannel(channel);
     };
   }, [roomId]);
 

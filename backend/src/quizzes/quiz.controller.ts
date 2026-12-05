@@ -1,0 +1,69 @@
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  Param,
+  Post,
+  UseGuards,
+} from '@nestjs/common';
+import { AuthGuard } from '../auth/auth.guard.js';
+import { CurrentUser } from '../auth/current-user.decorator.js';
+import type { SessionUser } from '../auth/session.js';
+import { CreateQuizDto, SaveQuestionDto } from './quiz.dto.js';
+import { QuizService } from './quiz.service.js';
+
+@Controller('quizzes')
+@UseGuards(AuthGuard)
+export class QuizController {
+  constructor(private readonly quizzes: QuizService) {}
+
+  @Get()
+  list(@CurrentUser() user: SessionUser) {
+    return this.quizzes.listQuizzes(user.id);
+  }
+
+  @Post()
+  create(@CurrentUser() user: SessionUser, @Body() dto: CreateQuizDto) {
+    return this.quizzes.createQuiz(user.id, dto);
+  }
+
+  @Get(':quizId')
+  get(@CurrentUser() user: SessionUser, @Param('quizId') quizId: string) {
+    return this.quizzes.getQuiz(quizId, user.id);
+  }
+
+  @Delete(':quizId')
+  @HttpCode(204)
+  async remove(
+    @CurrentUser() user: SessionUser,
+    @Param('quizId') quizId: string,
+  ): Promise<void> {
+    await this.quizzes.deleteQuiz(quizId, user.id);
+  }
+
+  @Get(':quizId/questions')
+  questions(@CurrentUser() user: SessionUser, @Param('quizId') quizId: string) {
+    return this.quizzes.listQuestions(quizId, user.id);
+  }
+
+  @Post(':quizId/questions')
+  saveQuestion(
+    @CurrentUser() user: SessionUser,
+    @Param('quizId') quizId: string,
+    @Body() dto: SaveQuestionDto,
+  ) {
+    return this.quizzes.saveQuestion(quizId, user.id, dto);
+  }
+
+  @Delete(':quizId/questions/:questionId')
+  @HttpCode(204)
+  async removeQuestion(
+    @CurrentUser() user: SessionUser,
+    @Param('quizId') quizId: string,
+    @Param('questionId') questionId: string,
+  ): Promise<void> {
+    await this.quizzes.deleteQuestion(quizId, questionId, user.id);
+  }
+}

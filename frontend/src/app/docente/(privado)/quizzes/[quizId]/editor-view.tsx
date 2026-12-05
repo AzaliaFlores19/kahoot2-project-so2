@@ -12,16 +12,16 @@ import { QuestionRow } from "@/components/teacher/question-row";
 import { ConfirmModal } from "@/components/ui/confirm-modal";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Spinner } from "@/components/ui/spinner";
-import { EMPTY_OPTIONS, MIN_QUESTIONS } from "@/lib/supabase/constants";
+import { EMPTY_OPTIONS, MIN_QUESTIONS } from "@/lib/api/constants";
 import {
   deleteQuestionAndReorder,
   listQuestions,
   saveQuestion,
   type DraftQuestion,
-} from "@/lib/supabase/questions";
-import { getQuiz } from "@/lib/supabase/quizzes";
-import type { Question, Quiz } from "@/lib/supabase/types";
-import { parseOptions } from "@/lib/supabase/utils";
+} from "@/lib/api/questions";
+import { getQuiz } from "@/lib/api/quizzes";
+import type { Question, Quiz } from "@/lib/api/types";
+import { parseOptions } from "@/lib/api/utils";
 
 export default function QuizEditorView() {
   const params = useParams<{ quizId: string }>();
@@ -110,7 +110,7 @@ export default function QuizEditorView() {
     setSaving(true);
     setDraftError(null);
     try {
-      await saveQuestion(quizId, draft, questions);
+      await saveQuestion(quizId, draft);
       setDraft(null);
       setShowSaved(true);
       await reloadQuestions();

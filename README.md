@@ -32,11 +32,11 @@ docs/       documentación y evidencias
 
 ## Desarrollo local
 
-> **Etapa actual:** el frontend del prototipo funciona con **Supabase local en Docker**
-> (autenticación, tablas y puntaje en Postgres). El backend NestJS de la tabla anterior
-> se conectará en la siguiente fase; hasta entonces no hace falta levantarlo.
+> **Etapa actual:** el frontend consume el API del backend NestJS. La autenticación
+> (cookie de sesión `httpOnly`), las tablas y el puntaje viven en PostgreSQL y los
+> gestiona Prisma desde `backend/`.
 
-### 1. Base de datos del backend (fase NestJS)
+### 1. Base de datos
 
 ```bash
 cd backend
@@ -45,7 +45,7 @@ docker compose ps        # debe aparecer "healthy"
 ```
 
 Levanta PostgreSQL 16 en `localhost:5433` con la base `kahoot_db_dev`.
-El volumen `kahoot_pgdata` conserva los datos entre reinicios.
+El volumen `pgdata` conserva los datos entre reinicios.
 
 ### 2. Backend
 
@@ -54,29 +54,15 @@ cd backend
 pnpm install
 cp .env.example .env     # ajustar credenciales locales
 pnpm exec prisma migrate deploy
+pnpm db:seed             # docente demo, cuestionario de 10 preguntas y sala DEMO24
 pnpm start:dev           # http://127.0.0.1:4000
 ```
 
-### 3. Supabase local (prototipo)
+El seed crea el docente `docente@demo.com` / `demo1234`, el cuestionario demo y la
+sala `DEMO24` en estado `lobby`. Ejecutarlo de nuevo reinicia esa sala y deja el
+cuestionario listo para jugar.
 
-```bash
-cd ..                    # raíz del repo, donde vive supabase/
-supabase start           # API http://127.0.0.1:54321 · Studio http://127.0.0.1:54323
-supabase status          # copia la ANON_KEY
-```
-
-Crea `frontend/.env.local` a partir de `frontend/.env.example` con:
-
-```bash
-NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321
-NEXT_PUBLIC_SUPABASE_ANON_KEY=<ANON_KEY de supabase status>
-```
-
-`supabase start` aplica las migraciones de `supabase/migrations`, incluidos los datos
-demo: docente `docente@demo.com` / `demo1234` y sala `DEMO24`. Para reiniciar la base:
-`supabase db reset`.
-
-### 4. Frontend
+### 3. Frontend
 
 ```bash
 cd frontend

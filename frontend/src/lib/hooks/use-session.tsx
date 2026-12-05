@@ -1,49 +1,68 @@
-"use client";
+﻿"use client";
 
-import type { Session } from "@supabase/supabase-js";
 import {
   createContext,
+  useCallback,
   useContext,
   useEffect,
   useState,
   type ReactNode,
 } from "react";
-import { getSupabase } from "@/lib/supabase/client";
+import { fetchSession } from "@/lib/api/auth";
+import type { Session } from "@/lib/api/types";
 
 type SessionContextValue = {
   session: Session | null;
   loading: boolean;
+  /** Vuelve a consultar la sesión al backend (tras login o logout). */
+  refresh: () => Promise<Session | null>;
 };
 
 const SessionContext = createContext<SessionContextValue>({
   session: null,
   loading: true,
+  refresh: async () => null,
 });
 
 export function SessionProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    const supabase = getSupabase();
-
-    supabase.auth.getSession().then(({ data }) => {
-      setSession(data.session);
+  const refresh = useCallback(async (): Promise<Session | null> => {
+    try {
+      const nextSession = await fetchSession();
+      setSession(nextSession);
+      return nextSession;
+    } catch {
+      setSession(null);
+      return null;
+    } finally {
       setLoading(false);
-    });
+    }
+  }, []);
 
-    const { data: subscription } = supabase.auth.onAuthStateChange(
-      (_event, nextSession) => {
+  useEffect(() => {
+    let cancelled = false;
+
+    fetchSession()
+      .then((nextSession) => {
+        if (cancelled) return;
         setSession(nextSession);
         setLoading(false);
-      }
-    );
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setSession(null);
+        setLoading(false);
+      });
 
-    return () => subscription.subscription.unsubscribe();
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   return (
-    <SessionContext.Provider value={{ session, loading }}>
+    <SessionContext.Provider value={{ session, loading, refresh }}>
       {children}
     </SessionContext.Provider>
   );

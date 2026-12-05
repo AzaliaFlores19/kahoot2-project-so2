@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { getSupabaseUrl } from "@/lib/supabase/client";
+import { getApiBase } from "@/lib/api/client";
 
 /**
  * Desfase entre el reloj del dispositivo y el del servidor. Los temporizadores
@@ -16,7 +16,7 @@ function getServerOffset(): Promise<number> {
   if (!offsetPromise) {
     offsetPromise = (async () => {
       try {
-        const response = await fetch(`${getSupabaseUrl()}/auth/v1/health`);
+        const response = await fetch(`${getApiBase()}/api/health`);
         const dateHeader = response.headers.get("date");
         if (dateHeader) {
           serverOffsetMs = new Date(dateHeader).getTime() - Date.now();

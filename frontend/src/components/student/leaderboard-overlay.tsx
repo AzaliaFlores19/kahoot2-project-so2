@@ -1,5 +1,5 @@
 import { Avatar } from "@/components/brand/avatar";
-import type { Player } from "@/lib/supabase/types";
+import type { Player } from "@/lib/api/types";
 
 export function LeaderboardOverlay({
   code,

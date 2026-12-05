@@ -1,8 +1,8 @@
 "use client";
 
 import { Check, Loader2 } from "lucide-react";
-import { TIME_LIMITS } from "@/lib/supabase/constants";
-import type { DraftQuestion } from "@/lib/supabase/questions";
+import { TIME_LIMITS } from "@/lib/api/constants";
+import type { DraftQuestion } from "@/lib/api/questions";
 
 export function QuestionForm({
   draft,

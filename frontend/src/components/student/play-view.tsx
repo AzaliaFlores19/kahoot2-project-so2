@@ -9,12 +9,12 @@ import { LeaderboardOverlay } from "@/components/student/leaderboard-overlay";
 import { TimeUpOverlay } from "@/components/student/time-up-overlay";
 import { Spinner } from "@/components/ui/spinner";
 import { useCountdown } from "@/lib/hooks/use-countdown";
-import { submitAnswer } from "@/lib/supabase/answers";
-import { getPlayer, listPlayers } from "@/lib/supabase/players";
-import { getRoomQuestion } from "@/lib/supabase/rooms";
-import { LETTERS, ROOM_COLORS } from "@/lib/supabase/constants";
-import type { Player, Room } from "@/lib/supabase/types";
-import { parseOptions, elapsedMsSince } from "@/lib/supabase/utils";
+import { submitAnswer } from "@/lib/api/answers";
+import { getPlayer, listPlayers } from "@/lib/api/players";
+import { getRoomQuestion } from "@/lib/api/rooms";
+import { LETTERS, ROOM_COLORS } from "@/lib/api/constants";
+import type { Player, Room } from "@/lib/api/types";
+import { parseOptions, elapsedMsSince } from "@/lib/api/utils";
 
 type SafeQuestion = {
   question_id: string;

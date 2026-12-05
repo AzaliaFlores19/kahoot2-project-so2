@@ -1,6 +1,6 @@
-import { Check, Pencil, Trash2 } from "lucide-react";
-import type { Question } from "@/lib/supabase/types";
-import { parseOptions } from "@/lib/supabase/utils";
+﻿import { Check, Pencil, Trash2 } from "lucide-react";
+import type { Question } from "@/lib/api/types";
+import { parseOptions } from "@/lib/api/utils";
 
 export function QuestionRow({
   question,

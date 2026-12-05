@@ -5,9 +5,9 @@ import { ArrowRight, SkipForward, Trophy } from "lucide-react";
 import { Avatar } from "@/components/brand/avatar";
 import { LinearTimer } from "@/components/game/linear-timer";
 import { useCountdown } from "@/lib/hooks/use-countdown";
-import { LETTERS, ROOM_COLORS } from "@/lib/supabase/constants";
-import type { Answer, Player, Question, Room } from "@/lib/supabase/types";
-import { parseOptions } from "@/lib/supabase/utils";
+import { LETTERS, ROOM_COLORS } from "@/lib/api/constants";
+import type { Answer, Player, Question, Room } from "@/lib/api/types";
+import { parseOptions } from "@/lib/api/utils";
 
 export function HostQuestion({
   room,

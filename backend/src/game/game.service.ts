@@ -1,0 +1,299 @@
+import { Injectable, NotFoundException } from '@nestjs/common';
+import { Prisma, type Room } from '@prisma/client';
+import { PrismaService } from '../prisma/prisma.service.js';
+import type { JoinRoomDto, SubmitAnswerDto } from './game.dto.js';
+
+const ROOM_NOT_FOUND = 'No encontramos esa sala.';
+const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+
+export type JoinRoomResult =
+  | { ok: true; room: Room; nickname: string }
+  | { ok: false; error: string };
+
+export type SubmitAnswerResult =
+  | { ok: true; is_correct: boolean; points: number }
+  | { ok: false; error: string };
+
+export function generateRoomCode(): string {
+  let code = '';
+  for (let index = 0; index < 6; index += 1) {
+    code += ALPHABET[Math.floor(Math.random() * ALPHABET.length)];
+  }
+  return code;
+}
+
+@Injectable()
+export class GameService {
+  constructor(private readonly prisma: PrismaService) {}
+
+  async getRoomByCode(rawCode: string) {
+    return this.prisma.room.findUnique({
+      where: { code: rawCode.trim().toUpperCase() },
+    });
+  }
+
+  async getRoomById(roomId: string) {
+    return this.prisma.room.findUnique({ where: { id: roomId } });
+  }
+
+  private async getOwnedRoom(roomId: string, hostId: number) {
+    const room = await this.prisma.room.findFirst({
+      where: { id: roomId, quiz: { host_id: hostId } },
+    });
+
+    if (!room) throw new NotFoundException(ROOM_NOT_FOUND);
+    return room;
+  }
+
+  /** Reutiliza la sala abierta del cuestionario o crea una nueva con código único. */
+  async ensureRoom(quizId: string, hostId: number) {
+    const quiz = await this.prisma.quiz.findFirst({
+      where: { id: quizId, host_id: hostId },
+      select: { id: true },
+    });
+    if (!quiz) {
+      throw new NotFoundException(
+        'No encontramos ese cuestionario o no pertenece a tu cuenta.',
+      );
+    }
+
+    const existing = await this.prisma.room.findFirst({
+      where: { quiz_id: quizId, status: { in: ['lobby', 'active'] } },
+      orderBy: { created_at: 'desc' },
+    });
+    if (existing) return existing;
+
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      try {
+        return await this.prisma.room.create({
+          data: { quiz_id: quizId, code: generateRoomCode() },
+        });
+      } catch (error) {
+        if (
+          error instanceof Prisma.PrismaClientKnownRequestError &&
+          error.code === 'P2002'
+        ) {
+          continue;
+        }
+        throw error;
+      }
+    }
+
+    return null;
+  }
+
+  async startRoom(roomId: string, hostId: number) {
+    await this.getOwnedRoom(roomId, hostId);
+
+    return this.prisma.room.update({
+      where: { id: roomId },
+      data: {
+        status: 'active',
+        current_question: 0,
+        question_started_at: new Date(),
+        show_leaderboard: false,
+      },
+    });
+  }
+
+  /** Avanza a la siguiente pregunta o cierra la sala si ya era la última. */
+  async advanceRoom(roomId: string, hostId: number) {
+    const room = await this.getOwnedRoom(roomId, hostId);
+    const total = await this.prisma.question.count({
+      where: { quiz_id: room.quiz_id },
+    });
+
+    if (room.current_question >= total - 1) {
+      return this.prisma.room.update({
+        where: { id: roomId },
+        data: { status: 'closed', show_leaderboard: false },
+      });
+    }
+
+    return this.prisma.room.update({
+      where: { id: roomId },
+      data: {
+        current_question: room.current_question + 1,
+        question_started_at: new Date(),
+        show_leaderboard: false,
+      },
+    });
+  }
+
+  async setLeaderboard(roomId: string, hostId: number, visible: boolean) {
+    await this.getOwnedRoom(roomId, hostId);
+
+    return this.prisma.room.update({
+      where: { id: roomId },
+      data: { show_leaderboard: visible },
+    });
+  }
+
+  async closeRoom(roomId: string, hostId: number) {
+    await this.getOwnedRoom(roomId, hostId);
+
+    return this.prisma.room.update({
+      where: { id: roomId },
+      data: { status: 'closed', show_leaderboard: false },
+    });
+  }
+
+  async listPlayers(roomId: string) {
+    return this.prisma.player.findMany({ where: { room_id: roomId } });
+  }
+
+  async getPlayer(roomId: string, nickname: string) {
+    return this.prisma.player.findUnique({
+      where: { room_id_nickname: { room_id: roomId, nickname } },
+    });
+  }
+
+  /** Une a un estudiante a una sala abierta, reutilizando el seudónimo si existe. */
+  async joinRoom(rawCode: string, dto: JoinRoomDto): Promise<JoinRoomResult> {
+    const code = rawCode.trim().toUpperCase();
+    const nickname = dto.nickname.trim();
+
+    if (!code || !nickname) {
+      return { ok: false, error: 'Ingresa el código de la sala y tu seudónimo.' };
+    }
+
+    const room = await this.getRoomByCode(code);
+    if (!room) {
+      return { ok: false, error: 'No existe una sala con ese código.' };
+    }
+    if (room.status === 'closed') {
+      return { ok: false, error: 'Esa sala ya cerró.' };
+    }
+
+    const existing = await this.prisma.player.findUnique({
+      where: { room_id_nickname: { room_id: room.id, nickname } },
+    });
+
+    if (!existing) {
+      try {
+        await this.prisma.player.create({
+          data: { room_id: room.id, nickname, avatar: dto.avatar },
+        });
+      } catch (error) {
+        if (
+          error instanceof Prisma.PrismaClientKnownRequestError &&
+          error.code === 'P2002'
+        ) {
+          return {
+            ok: false,
+            error: 'Ese seudónimo ya está en uso en esta sala.',
+          };
+        }
+        return { ok: false, error: 'No se pudo unir. Intenta de nuevo.' };
+      }
+    }
+
+    return { ok: true, room, nickname };
+  }
+
+  async listAnswers(roomId: string, hostId: number) {
+    await this.getOwnedRoom(roomId, hostId);
+    return this.prisma.answer.findMany({ where: { room_id: roomId } });
+  }
+
+  /** Pregunta actual para estudiantes: nunca incluye la respuesta correcta. */
+  async getRoomQuestion(rawCode: string) {
+    const room = await this.getRoomByCode(rawCode);
+    if (!room) return { ok: false as const, error: 'room_not_found' };
+    if (room.status !== 'active') return { ok: false as const, error: 'room_not_active' };
+
+    const question = await this.prisma.question.findFirst({
+      where: { quiz_id: room.quiz_id, position: room.current_question + 1 },
+    });
+    if (!question) return { ok: false as const, error: 'question_not_found' };
+
+    return {
+      ok: true as const,
+      question_id: question.id,
+      position: question.position,
+      prompt: question.prompt,
+      options: question.options,
+      time_limit_seconds: question.time_limit_seconds,
+    };
+  }
+
+  /**
+   * Registra una respuesta. Valida estado de la sala, ventana de tiempo y
+   * duplicados, y calcula el puntaje por velocidad en el servidor.
+   */
+  async submitAnswer(
+    rawCode: string,
+    dto: SubmitAnswerDto,
+  ): Promise<SubmitAnswerResult> {
+    const room = await this.getRoomByCode(rawCode);
+    if (!room) return { ok: false, error: 'room_not_found' };
+    if (room.status !== 'active') return { ok: false, error: 'room_not_active' };
+    if (dto.questionIndex !== room.current_question) {
+      return { ok: false, error: 'question_not_current' };
+    }
+
+    const question = await this.prisma.question.findFirst({
+      where: { quiz_id: room.quiz_id, position: room.current_question + 1 },
+    });
+    if (!question) return { ok: false, error: 'question_not_found' };
+    if (!room.question_started_at) return { ok: false, error: 'question_not_started' };
+
+    const elapsedMs = Date.now() - room.question_started_at.getTime();
+    if (elapsedMs > question.time_limit_seconds * 1000 + 2000) {
+      return { ok: false, error: 'time_expired' };
+    }
+
+    const nickname = dto.nickname.trim();
+    const player = await this.prisma.player.findUnique({
+      where: { room_id_nickname: { room_id: room.id, nickname } },
+    });
+    if (!player) return { ok: false, error: 'player_not_found' };
+
+    const already = await this.prisma.answer.findUnique({
+      where: {
+        player_id_question_id: {
+          player_id: player.id,
+          question_id: question.id,
+        },
+      },
+    });
+    if (already) return { ok: false, error: 'already_answered' };
+
+    const isCorrect = dto.choiceIndex === question.correct_index;
+    const remaining = Math.max(
+      0,
+      Math.min(1, 1 - elapsedMs / (question.time_limit_seconds * 1000)),
+    );
+    const points = isCorrect ? Math.round(500 + remaining * 500) : 0;
+
+    try {
+      await this.prisma.$transaction([
+        this.prisma.answer.create({
+          data: {
+            player_id: player.id,
+            question_id: question.id,
+            room_id: room.id,
+            choice_index: dto.choiceIndex,
+            is_correct: isCorrect,
+            points_awarded: points,
+            time_taken_ms: Math.round(dto.timeTakenMs),
+          },
+        }),
+        this.prisma.player.update({
+          where: { id: player.id },
+          data: { score: { increment: points } },
+        }),
+      ]);
+    } catch (error) {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2002'
+      ) {
+        return { ok: false, error: 'already_answered' };
+      }
+      throw error;
+    }
+
+    return { ok: true, is_correct: isCorrect, points };
+  }
+}

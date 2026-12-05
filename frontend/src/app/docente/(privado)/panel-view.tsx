@@ -8,13 +8,13 @@ import { LogoLink } from "@/components/brand/logo";
 import { AppHeader } from "@/components/layout/app-header";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
 import { CreateQuizModal } from "@/components/teacher/create-quiz-modal";
-import { getSupabase } from "@/lib/supabase/client";
+import { logoutTeacher } from "@/lib/api/auth";
 import { useSession } from "@/lib/hooks/use-session";
-import { createQuiz } from "@/lib/supabase/quizzes";
+import { createQuiz } from "@/lib/api/quizzes";
 
 export default function TeacherPanelView() {
   const router = useRouter();
-  const { session } = useSession();
+  const { session, refresh } = useSession();
   const [showCreate, setShowCreate] = useState(false);
 
   const handleCreate = async (title: string): Promise<string | null> => {
@@ -30,9 +30,10 @@ export default function TeacherPanelView() {
   };
 
   const logout = async () => {
-    // Navegar primero evita que el guard de sesión redirija a /docente/login.
+    await logoutTeacher();
     router.replace("/");
-    await getSupabase().auth.signOut();
+    // Refresca el contexto ya en la página pública, sin guard de sesión.
+    void refresh();
   };
 
   return (
