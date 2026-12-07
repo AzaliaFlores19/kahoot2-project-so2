@@ -13,9 +13,3 @@ export const TIME_LIMITS = [10, 20, 30, 45, 60, 90];
 
 export const EMPTY_OPTIONS = ["", "", "", ""];
 
-/** Accesos rápidos del prototipo. */
-export const DEMO = {
-  teacherEmail: "docente@demo.com",
-  teacherPassword: "demo1234",
-  roomCode: "DEMO24",
-} as const;
