@@ -61,6 +61,11 @@ export class GameController {
     return this.game.getPlayer(roomId, nickname);
   }
 
+  @Get(':code/players/:nickname/answers')
+  playerAnswers(@Param('code') code: string, @Param('nickname') nickname: string) {
+    return this.game.getPlayerAnswers(code, nickname);
+  }
+
   @Get(':roomId/answers')
   @UseGuards(AuthGuard)
   answers(@CurrentUser() user: SessionUser, @Param('roomId') roomId: string) {
@@ -90,6 +95,13 @@ export class GameController {
     @Body() dto: LeaderboardDto,
   ) {
     return this.game.setLeaderboard(roomId, user.id, dto.visible);
+  }
+
+  @Post(':roomId/reveal')
+  @UseGuards(AuthGuard)
+  @HttpCode(200)
+  reveal(@CurrentUser() user: SessionUser, @Param('roomId') roomId: string) {
+    return this.game.revealRoom(roomId, user.id);
   }
 
   @Post(':roomId/close')
