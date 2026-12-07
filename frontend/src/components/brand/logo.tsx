@@ -13,7 +13,7 @@ export function Logo({ size = "md" }: { size?: LogoSize }) {
     <span
       className={`font-display font-semibold tracking-[-0.04em] text-ink ${SIZES[size]}`}
     >
-      Kahoot<span className="text-accent">.</span>
+      HootKa<span className="text-accent">.</span>
     </span>
   );
 }
@@ -28,7 +28,7 @@ export function LogoLink({
   return (
     <Link
       href={href}
-      aria-label="Kahoot, ir al inicio"
+      aria-label="HootKa, ir al inicio"
       className="inline-flex transition-opacity hover:opacity-70"
     >
       <Logo size={size} />

@@ -1,4 +1,4 @@
-# Kahoot2 — Plataforma de cuestionarios en tiempo real
+# HootKa — Plataforma de cuestionarios en tiempo real
 
 Proyecto final de **Sistemas Operativos II**. Docentes crean cuestionarios y salas con
 código de acceso; los estudiantes responden desde cualquier dispositivo y el servidor
