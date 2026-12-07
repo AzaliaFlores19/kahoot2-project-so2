@@ -4,8 +4,6 @@ import bcrypt from 'bcrypt';
 
 const prisma = new PrismaClient();
 
-const DEFAULT_EMAIL = 'docente@hootka.com';
-const DEFAULT_PASSWORD = 'pass123';
 const SAMPLE_QUIZ_TITLE = 'Cuestionario de prueba';
 
 const SAMPLE_QUESTIONS = [
@@ -77,11 +75,33 @@ const SAMPLE_QUESTIONS = [
 ];
 
 async function main() {
-  const email = process.env.SEED_TEACHER_EMAIL ?? DEFAULT_EMAIL;
-  const password = process.env.SEED_TEACHER_PASSWORD ?? DEFAULT_PASSWORD;
+  const email = process.env.SEED_TEACHER_EMAIL?.trim();
+  const password = process.env.SEED_TEACHER_PASSWORD;
 
-  if (password.length < 6) {
-    throw new Error('La contraseña del docente debe tener al menos 6 caracteres.');
+  if (!email || !password) {
+    console.error('Faltan las credenciales del docente.');
+    console.error('');
+    console.error('Uso:');
+    console.error(
+      "  SEED_TEACHER_EMAIL=docente@ejemplo.com SEED_TEACHER_PASSWORD='ClaveLarga123!' pnpm db:seed"
+    );
+    console.error('');
+    console.error('Opcional: agrega SEED_SAMPLE_QUIZ=1 para crear el quiz de ejemplo.');
+    console.error('No se creó nada en la base de datos.');
+    process.exitCode = 1;
+    return;
+  }
+
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
+    console.error('SEED_TEACHER_EMAIL no parece un correo válido.');
+    process.exitCode = 1;
+    return;
+  }
+
+  if (password.length < 10) {
+    console.error('La contraseña debe tener al menos 10 caracteres.');
+    process.exitCode = 1;
+    return;
   }
 
   const passwordHash = await bcrypt.hash(password, 10);
@@ -120,11 +140,8 @@ async function main() {
   }
 
   console.log('');
-  console.log('Acceso del docente:');
-  console.log(`  correo: ${email}`);
-  console.log(`  contraseña: ${password}`);
-  console.log('');
-  console.log('Cámbiala antes de la demostración si el repositorio es público.');
+  console.log(`Docente listo: ${email}`);
+  console.log('La contraseña no se imprime por seguridad.');
 }
 
 main()
