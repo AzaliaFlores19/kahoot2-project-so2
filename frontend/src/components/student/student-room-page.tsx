@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { ArrowUpRight } from "lucide-react";
 import { LogoLink } from "@/components/brand/logo";
@@ -16,7 +16,6 @@ import { useRoomSocket } from "@/lib/hooks/use-room-socket";
 import type { Room } from "@/lib/api/types";
 
 export function StudentRoomPage() {
-  const router = useRouter();
   const searchParams = useSearchParams();
   const presetCode = searchParams.get("codigo")?.trim().toUpperCase() || undefined;
 
@@ -138,7 +137,7 @@ export function StudentRoomPage() {
         nickname={nickname}
         avatar={avatar}
         code={room.code}
-        onExit={() => router.push("/")}
+        onExit={() => window.location.assign("/")}
       />
     );
   }
