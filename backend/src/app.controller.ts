@@ -12,6 +12,6 @@ export class AppController {
 
   @Get('health')
   health(): { status: string; ok: boolean; service: string } {
-    return { status: 'ok', ok: true, service: 'kahoot-backend' };
+    return { status: 'ok', ok: true, service: 'hootka-backend' };
   }
 }

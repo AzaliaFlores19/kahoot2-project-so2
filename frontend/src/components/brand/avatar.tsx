@@ -1,16 +1,16 @@
 import {
-  Apple,
   Bird,
-  Bone,
-  BookOpenCheck,
   Bug,
   BugPlay,
   Cat,
   Dog,
   Fish,
   Mouse,
+  Panda,
   Rabbit,
   Rat,
+  Shell,
+  Shrimp,
   Snail,
   Squirrel,
   Turtle,
@@ -22,25 +22,28 @@ type AvatarDef = {
   icon: LucideIcon;
   /** Color del icono; el fondo de la baldosa es neutro. */
   fg: string;
+  /** Nombre accesible del animal. */
+  label: string;
 };
 
+/** Solo animales: el avatar se guarda como índice (0-15) en texto. */
 export const AVATAR_DEFS: AvatarDef[] = [
-  { icon: Cat, fg: "text-orange-700 dark:text-orange-300" },
-  { icon: Dog, fg: "text-amber-700 dark:text-amber-300" },
-  { icon: Bird, fg: "text-sky-700 dark:text-sky-300" },
-  { icon: Fish, fg: "text-cyan-700 dark:text-cyan-300" },
-  { icon: Turtle, fg: "text-emerald-700 dark:text-emerald-300" },
-  { icon: Rabbit, fg: "text-rose-700 dark:text-rose-300" },
-  { icon: Squirrel, fg: "text-yellow-700 dark:text-yellow-300" },
-  { icon: Mouse, fg: "text-slate-600 dark:text-slate-300" },
-  { icon: Rat, fg: "text-violet-700 dark:text-violet-300" },
-  { icon: BugPlay, fg: "text-lime-700 dark:text-lime-300" },
-  { icon: Snail, fg: "text-teal-700 dark:text-teal-300" },
-  { icon: Bug, fg: "text-fuchsia-700 dark:text-fuchsia-300" },
-  { icon: Worm, fg: "text-pink-700 dark:text-pink-300" },
-  { icon: Bone, fg: "text-blue-700 dark:text-blue-300" },
-  { icon: Apple, fg: "text-red-700 dark:text-red-300" },
-  { icon: BookOpenCheck, fg: "text-accent" },
+  { icon: Cat, fg: "text-orange-700 dark:text-orange-300", label: "Gato" },
+  { icon: Dog, fg: "text-amber-700 dark:text-amber-300", label: "Perro" },
+  { icon: Bird, fg: "text-sky-700 dark:text-sky-300", label: "Pájaro" },
+  { icon: Fish, fg: "text-cyan-700 dark:text-cyan-300", label: "Pez" },
+  { icon: Turtle, fg: "text-emerald-700 dark:text-emerald-300", label: "Tortuga" },
+  { icon: Rabbit, fg: "text-rose-700 dark:text-rose-300", label: "Conejo" },
+  { icon: Squirrel, fg: "text-yellow-700 dark:text-yellow-300", label: "Ardilla" },
+  { icon: Mouse, fg: "text-slate-600 dark:text-slate-300", label: "Ratón" },
+  { icon: Rat, fg: "text-violet-700 dark:text-violet-300", label: "Rata" },
+  { icon: BugPlay, fg: "text-lime-700 dark:text-lime-300", label: "Insecto" },
+  { icon: Snail, fg: "text-teal-700 dark:text-teal-300", label: "Caracol" },
+  { icon: Bug, fg: "text-fuchsia-700 dark:text-fuchsia-300", label: "Escarabajo" },
+  { icon: Worm, fg: "text-pink-700 dark:text-pink-300", label: "Gusano" },
+  { icon: Panda, fg: "text-zinc-600 dark:text-zinc-300", label: "Panda" },
+  { icon: Shell, fg: "text-rose-600 dark:text-rose-300", label: "Concha" },
+  { icon: Shrimp, fg: "text-orange-500 dark:text-orange-300", label: "Camarón" },
 ];
 
 export const AVATAR_COUNT = AVATAR_DEFS.length;
@@ -54,7 +57,6 @@ const SIZES: Record<AvatarSize, { box: string; icon: number }> = {
   xl: { box: "h-16 w-16", icon: 32 },
 };
 
-/** El avatar se guarda como índice (0-15) en texto. */
 export function Avatar({
   avatarKey,
   size = "md",
@@ -73,6 +75,7 @@ export function Avatar({
   return (
     <span
       className={`flex ${box} shrink-0 items-center justify-center rounded-lg border border-line bg-surface ${def.fg}`}
+      title={def.label}
     >
       <Icon size={icon} strokeWidth={1.8} aria-hidden />
     </span>
@@ -89,7 +92,11 @@ export function AvatarPicker({
   const selectedIndex = parseInt(value, 10) || 0;
 
   return (
-    <div className="grid grid-cols-4 gap-2 sm:grid-cols-8" role="group" aria-label="Elige tu avatar">
+    <div
+      className="grid grid-cols-4 gap-2 sm:grid-cols-8"
+      role="group"
+      aria-label="Elige tu avatar"
+    >
       {AVATAR_DEFS.map((def, index) => {
         const Icon = def.icon;
         const isSelected = index === selectedIndex;
@@ -99,8 +106,9 @@ export function AvatarPicker({
             key={index}
             type="button"
             onClick={() => onChange(String(index))}
-            aria-label={`Avatar ${index + 1}`}
+            aria-label={def.label}
             aria-pressed={isSelected}
+            title={def.label}
             className={`flex h-9 w-9 items-center justify-center rounded-lg border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface ${
               isSelected
                 ? "border-accent bg-accent-fill text-on-accent"

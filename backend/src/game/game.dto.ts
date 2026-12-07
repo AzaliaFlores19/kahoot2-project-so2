@@ -5,6 +5,7 @@ import {
   IsNotEmpty,
   IsString,
   IsUUID,
+  Matches,
   Max,
   MaxLength,
   Min,
@@ -23,6 +24,7 @@ export class JoinRoomDto {
 
   @IsString()
   @IsNotEmpty()
+  @Matches(/^(?:[0-9]|1[0-5])$/, { message: 'Avatar inválido.' })
   avatar!: string;
 }
 

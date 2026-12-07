@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { ArrowUpRight } from "lucide-react";
 import { LogoLink } from "@/components/brand/logo";
@@ -12,10 +12,10 @@ import { StudentLobby } from "@/components/student/student-lobby";
 import { StudentResults } from "@/components/student/student-results";
 import { joinRoom } from "@/lib/api/players";
 import { getRoomByCode, getRoomById } from "@/lib/api/rooms";
+import { useRoomSocket } from "@/lib/hooks/use-room-socket";
 import type { Room } from "@/lib/api/types";
 
 export function StudentRoomPage() {
-  const router = useRouter();
   const searchParams = useSearchParams();
   const presetCode = searchParams.get("codigo")?.trim().toUpperCase() || undefined;
 
@@ -27,26 +27,28 @@ export function StudentRoomPage() {
 
   const roomId = room?.id ?? null;
 
+  const refreshRoom = useCallback(async () => {
+    if (!roomId) return;
+    try {
+      const fresh = await getRoomById(roomId);
+      if (fresh) setRoom(fresh);
+    } catch {
+      // Se reintenta en el siguiente ciclo.
+    }
+  }, [roomId]);
+
+  useRoomSocket(room?.code, refreshRoom);
+
   useEffect(() => {
     if (!roomId) return;
 
-    let cancelled = false;
-
-    // La sala se refresca por sondeo: estado, jugadores y respuestas.
-    const poll = setInterval(async () => {
-      try {
-        const fresh = await getRoomById(roomId);
-        if (fresh && !cancelled) setRoom(fresh);
-      } catch {
-        // Se reintenta en el siguiente ciclo.
-      }
-    }, 2000);
+    // Respaldo por sondeo; Socket.IO avisa los cambios al instante.
+    const poll = setInterval(() => void refreshRoom(), 4000);
 
     return () => {
-      cancelled = true;
       clearInterval(poll);
     };
-  }, [roomId]);
+  }, [roomId, refreshRoom]);
 
   const checkCode = useCallback(async (rawCode: string): Promise<string | null> => {
     const code = rawCode.trim().toUpperCase();
@@ -116,14 +118,14 @@ export function StudentRoomPage() {
 
             <p className="mt-4 flex items-center justify-center gap-2 text-center font-mono text-[10px] uppercase tracking-[0.16em] text-muted">
               <span className="h-1.5 w-1.5 rounded-full bg-accent-fill" aria-hidden />
-              Kahoot · trivia en vivo
+              HootKa · trivia en vivo
             </p>
           </div>
         </main>
 
         <footer className="mx-auto flex w-full max-w-6xl flex-col gap-2 px-5 py-6 font-mono text-[10px] uppercase tracking-[0.16em] text-muted sm:flex-row sm:items-center sm:justify-between sm:px-6">
           <span>Proyecto final · Sistemas Operativos II</span>
-          <span className="text-accent">Kahoot · 2026</span>
+          <span className="text-accent">HootKa · 2026</span>
         </footer>
       </div>
     );
@@ -135,7 +137,7 @@ export function StudentRoomPage() {
         nickname={nickname}
         avatar={avatar}
         code={room.code}
-        onExit={() => router.push("/")}
+        onExit={() => window.location.assign("/")}
       />
     );
   }

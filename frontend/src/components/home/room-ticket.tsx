@@ -35,7 +35,7 @@ export function RoomTicket({
           aria-hidden
         />
         <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-on-accent/85">
-          Kahoot · únete desde tu teléfono
+          HootKa · únete desde tu teléfono
         </p>
       </div>
     </div>
