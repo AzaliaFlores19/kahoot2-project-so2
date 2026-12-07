@@ -3,7 +3,6 @@
 import { useEffect, useState } from "react";
 import { ArrowLeft, ArrowRight, Loader2 } from "lucide-react";
 import { AvatarPicker, AVATAR_COUNT } from "@/components/brand/avatar";
-import { DEMO } from "@/lib/api/constants";
 
 export type JoinValues = {
   code: string;
@@ -72,11 +71,6 @@ export function JoinForm({
     onSubmit({ code, nickname, avatar });
   };
 
-  const fillDemo = () => {
-    setCode(DEMO.roomCode);
-    setCodeError(null);
-  };
-
   return (
     <div className="overflow-hidden rounded-xl border border-line bg-surface">
       <div className="flex items-center justify-between gap-3 bg-accent-fill px-6 py-4 text-on-accent sm:px-8">
@@ -84,7 +78,7 @@ export function JoinForm({
           Únete a una partida
         </p>
         <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-on-accent/85">
-          Kahoot · en vivo
+          HootKa · en vivo
         </p>
       </div>
 
@@ -159,17 +153,6 @@ export function JoinForm({
               Continuar
               <ArrowRight size={16} aria-hidden />
             </button>
-
-            <p className="mt-5 text-center font-mono text-[10px] uppercase tracking-[0.16em] text-muted">
-              Demo ·{" "}
-              <button
-                type="button"
-                onClick={fillDemo}
-                className="text-accent underline decoration-accent/40 underline-offset-4 transition-colors hover:decoration-accent"
-              >
-                usa el código {DEMO.roomCode}
-              </button>
-            </p>
           </form>
         ) : (
           <form onSubmit={handleSubmit} className="mt-5">

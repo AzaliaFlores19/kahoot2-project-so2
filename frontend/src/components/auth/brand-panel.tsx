@@ -33,7 +33,7 @@ export function BrandPanel() {
       </ul>
 
       <p className="mt-8 font-mono text-[10px] uppercase tracking-[0.16em] text-on-accent/85">
-        Kahoot · Sistemas Operativos II
+        HootKa · Sistemas Operativos II
       </p>
     </div>
   );

@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+umask 002
 
 APP=/opt/kahoot
 
@@ -28,6 +29,11 @@ echo "==> WEB"
 cd "$APP/frontend"
 pnpm install --frozen-lockfile
 pnpm build
+
+# .next queda compartido entre el build (operador) y el runtime (kahoot)
+chgrp -R kahoot "$APP/frontend/.next"
+chmod -R g+rwX "$APP/frontend/.next"
+find "$APP/frontend/.next" -type d -exec chmod g+s {} +
 
 chmod -R g+rX "$APP"
 

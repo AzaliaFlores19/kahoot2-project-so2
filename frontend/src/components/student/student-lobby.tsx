@@ -1,6 +1,6 @@
 import { LogOut } from "lucide-react";
 import { Avatar } from "@/components/brand/avatar";
-import { LogoLink } from "@/components/brand/logo";
+import { Logo } from "@/components/brand/logo";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
 
 export function StudentLobby({
@@ -18,7 +18,13 @@ export function StudentLobby({
     <div className="flex min-h-screen flex-col border-t-4 border-accent-fill">
       <header className="border-b border-line">
         <div className="mx-auto flex h-16 w-full max-w-2xl items-center justify-between px-5 sm:px-6">
-          <LogoLink href="/" size="sm" />
+          <a
+            href="/"
+            aria-label="HootKa, volver al inicio"
+            className="inline-flex transition-opacity hover:opacity-70"
+          >
+            <Logo size="sm" />
+          </a>
           <ThemeToggle />
         </div>
       </header>

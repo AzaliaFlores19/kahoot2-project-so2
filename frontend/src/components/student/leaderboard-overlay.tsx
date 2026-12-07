@@ -1,6 +1,8 @@
 import { Avatar } from "@/components/brand/avatar";
 import type { Player } from "@/lib/api/types";
 
+const MEDALS = ["🥇", "🥈", "🥉"];
+
 export function LeaderboardOverlay({
   code,
   nickname,
@@ -11,22 +13,31 @@ export function LeaderboardOverlay({
   players: Player[];
 }) {
   const sorted = [...players].sort((a, b) => b.score - a.score);
+  const myIndex = sorted.findIndex((player) => player.nickname === nickname);
+  const top = sorted.slice(0, 5);
+  const me = myIndex >= 0 ? sorted[myIndex] : null;
 
   return (
     <div
       role="status"
       aria-live="polite"
-      className="fixed inset-0 z-50 animate-fade overflow-y-auto bg-canvas px-5 py-12"
+      className="fixed inset-0 z-50 animate-fade overflow-y-auto bg-canvas/97 px-5 py-12 backdrop-blur"
     >
       <div className="mx-auto w-full max-w-md">
-        <p className="eyebrow text-center">Clasificación · sala {code}</p>
-        <h2 className="mt-2 text-center font-display text-3xl font-semibold tracking-[-0.03em]">
-          Top 5
+        <p className="eyebrow text-center text-accent">
+          Clasificación · sala {code}
+        </p>
+        <h2 className="mt-2 text-center font-display text-4xl font-semibold tracking-[-0.03em]">
+          Marcador
         </h2>
+        <p className="mt-1 text-center text-sm text-muted">
+          {sorted.length} {sorted.length === 1 ? "jugador" : "jugadores"}
+        </p>
 
         <ol className="mt-8 divide-y divide-line border-y border-line">
-          {sorted.slice(0, 5).map((player, index) => {
+          {top.map((player, index) => {
             const isMe = player.nickname === nickname;
+
             return (
               <li
                 key={player.id}
@@ -34,15 +45,13 @@ export function LeaderboardOverlay({
                   isMe ? "font-semibold" : ""
                 }`}
               >
-                <span
-                  className={`w-5 font-mono text-xs ${
-                    index === 0 ? "text-accent" : "text-muted"
-                  }`}
-                >
-                  {index + 1}
+                <span className="w-7 text-center text-lg" aria-hidden>
+                  {MEDALS[index] ?? (
+                    <span className="font-mono text-xs text-muted">{index + 1}</span>
+                  )}
                 </span>
                 <Avatar avatarKey={player.avatar} size="sm" />
-                <span className="flex-1 truncate text-sm">
+                <span className="min-w-0 flex-1 truncate text-sm">
                   {player.nickname}
                   {isMe ? (
                     <span className="ml-2 font-mono text-[9px] uppercase tracking-[0.14em] text-accent">
@@ -50,14 +59,32 @@ export function LeaderboardOverlay({
                     </span>
                   ) : null}
                 </span>
-                <span className="font-mono text-xs tabular-nums">{player.score}</span>
+                <span className="font-mono text-sm tabular-nums">{player.score}</span>
               </li>
             );
           })}
         </ol>
 
-        <p className="mt-8 text-center text-xs text-muted">
-          Espera a que el docente pase a la siguiente pregunta…
+        {me && myIndex >= 5 ? (
+          <div className="mt-6 rounded-xl border border-accent/30 bg-accent-soft/60 px-4 py-3">
+            <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-accent">
+              Tu posición
+            </p>
+            <div className="mt-2 flex items-center gap-3">
+              <span className="w-7 text-center font-mono text-xs text-muted">
+                {myIndex + 1}
+              </span>
+              <Avatar avatarKey={me.avatar} size="sm" />
+              <span className="min-w-0 flex-1 truncate text-sm font-semibold">
+                {me.nickname}
+              </span>
+              <span className="font-mono text-sm tabular-nums">{me.score}</span>
+            </div>
+          </div>
+        ) : null}
+
+        <p className="mt-10 text-center text-xs text-muted">
+          Esperando a que el docente pase a la siguiente pregunta…
         </p>
       </div>
     </div>

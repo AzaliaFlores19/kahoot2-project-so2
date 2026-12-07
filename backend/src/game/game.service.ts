@@ -11,7 +11,7 @@ export type JoinRoomResult =
   | { ok: false; error: string };
 
 export type SubmitAnswerResult =
-  | { ok: true; is_correct: boolean; points: number }
+  | { ok: true }
   | { ok: false; error: string };
 
 export function generateRoomCode(): string {
@@ -33,7 +33,34 @@ export class GameService {
   }
 
   async getRoomById(roomId: string) {
-    return this.prisma.room.findUnique({ where: { id: roomId } });
+    const room = await this.prisma.room.findUnique({ where: { id: roomId } });
+    if (!room) return null;
+    return this.maybeReveal(room);
+  }
+
+  /**
+   * Revela la respuesta cuando el tiempo ya terminó, incluso si el docente
+   * cerró la pestaña. El host también puede adelantar el revelado.
+   */
+  private async maybeReveal(room: Room): Promise<Room> {
+    if (room.status !== 'active' || room.show_answer || !room.question_started_at) {
+      return room;
+    }
+
+    const question = await this.prisma.question.findFirst({
+      where: { quiz_id: room.quiz_id, position: room.current_question + 1 },
+      select: { time_limit_seconds: true },
+    });
+    if (!question) return room;
+
+    const deadline =
+      room.question_started_at.getTime() + question.time_limit_seconds * 1000 + 2000;
+    if (Date.now() < deadline) return room;
+
+    return this.prisma.room.update({
+      where: { id: room.id },
+      data: { show_answer: true },
+    });
   }
 
   private async getOwnedRoom(roomId: string, hostId: number) {
@@ -91,6 +118,7 @@ export class GameService {
         status: 'active',
         current_question: 0,
         question_started_at: new Date(),
+        show_answer: false,
         show_leaderboard: false,
       },
     });
@@ -115,6 +143,7 @@ export class GameService {
       data: {
         current_question: room.current_question + 1,
         question_started_at: new Date(),
+        show_answer: false,
         show_leaderboard: false,
       },
     });
@@ -126,6 +155,16 @@ export class GameService {
     return this.prisma.room.update({
       where: { id: roomId },
       data: { show_leaderboard: visible },
+    });
+  }
+
+  /** El docente revela la respuesta antes de que termine el tiempo. */
+  async revealRoom(roomId: string, hostId: number) {
+    await this.getOwnedRoom(roomId, hostId);
+
+    return this.prisma.room.update({
+      where: { id: roomId },
+      data: { show_answer: true },
     });
   }
 
@@ -198,8 +237,10 @@ export class GameService {
 
   /** Pregunta actual para estudiantes: nunca incluye la respuesta correcta. */
   async getRoomQuestion(rawCode: string) {
-    const room = await this.getRoomByCode(rawCode);
-    if (!room) return { ok: false as const, error: 'room_not_found' };
+    const found = await this.getRoomByCode(rawCode);
+    if (!found) return { ok: false as const, error: 'room_not_found' };
+
+    const room = await this.maybeReveal(found);
     if (room.status !== 'active') return { ok: false as const, error: 'room_not_active' };
 
     const question = await this.prisma.question.findFirst({
@@ -214,6 +255,7 @@ export class GameService {
       prompt: question.prompt,
       options: question.options,
       time_limit_seconds: question.time_limit_seconds,
+      ...(room.show_answer ? { correct_index: question.correct_index } : {}),
     };
   }
 
@@ -294,6 +336,51 @@ export class GameService {
       throw error;
     }
 
-    return { ok: true, is_correct: isCorrect, points };
+    // Si ya respondieron todos los jugadores, la pregunta termina sola.
+    const [playerCount, answerCount] = await Promise.all([
+      this.prisma.player.count({ where: { room_id: room.id } }),
+      this.prisma.answer.count({
+        where: { room_id: room.id, question_id: question.id },
+      }),
+    ]);
+
+    if (playerCount > 0 && answerCount >= playerCount) {
+      await this.prisma.room.update({
+        where: { id: room.id },
+        data: { show_answer: true },
+      });
+    }
+
+    return { ok: true };
+  }
+
+  /**
+   * Respuestas del jugador. Solo se exponen acierto y puntos cuando la sala ya
+   * reveló la respuesta; antes de eso el estudiante no debe saber nada.
+   */
+  async getPlayerAnswers(rawCode: string, nickname: string) {
+    const room = await this.getRoomByCode(rawCode);
+    if (!room) return { ok: false as const, error: 'room_not_found' };
+
+    const player = await this.prisma.player.findUnique({
+      where: { room_id_nickname: { room_id: room.id, nickname } },
+    });
+    if (!player) return { ok: false as const, error: 'player_not_found' };
+
+    if (!room.show_answer) {
+      return { ok: true as const, revealed: false, answers: [] };
+    }
+
+    const answers = await this.prisma.answer.findMany({
+      where: { player_id: player.id, room_id: room.id },
+      select: {
+        question_id: true,
+        choice_index: true,
+        is_correct: true,
+        points_awarded: true,
+      },
+    });
+
+    return { ok: true as const, revealed: true, answers };
   }
 }

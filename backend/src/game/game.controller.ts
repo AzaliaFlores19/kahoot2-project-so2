@@ -10,12 +10,16 @@ import {
 import { AuthGuard } from '../auth/auth.guard.js';
 import { CurrentUser } from '../auth/current-user.decorator.js';
 import type { SessionUser } from '../auth/session.js';
+import { QuizGateway } from '../quiz/quiz.gateway.js';
 import { EnsureRoomDto, JoinRoomDto, LeaderboardDto, SubmitAnswerDto } from './game.dto.js';
 import { GameService } from './game.service.js';
 
 @Controller('rooms')
 export class GameController {
-  constructor(private readonly game: GameService) {}
+  constructor(
+    private readonly game: GameService,
+    private readonly gateway: QuizGateway,
+  ) {}
 
   @Get('by-code/:code')
   byCode(@Param('code') code: string) {
@@ -29,21 +33,27 @@ export class GameController {
 
   @Post('join/:code')
   @HttpCode(200)
-  join(@Param('code') code: string, @Body() dto: JoinRoomDto) {
-    return this.game.joinRoom(code, dto);
+  async join(@Param('code') code: string, @Body() dto: JoinRoomDto) {
+    const result = await this.game.joinRoom(code, dto);
+    if (result.ok) this.gateway.notifyRoom(result.room.code);
+    return result;
   }
 
   @Post('answers/:code')
   @HttpCode(200)
-  answer(@Param('code') code: string, @Body() dto: SubmitAnswerDto) {
-    return this.game.submitAnswer(code, dto);
+  async answer(@Param('code') code: string, @Body() dto: SubmitAnswerDto) {
+    const result = await this.game.submitAnswer(code, dto);
+    if (result.ok) this.gateway.notifyRoom(code.trim().toUpperCase());
+    return result;
   }
 
   @Post('ensure')
   @UseGuards(AuthGuard)
   @HttpCode(200)
-  ensure(@CurrentUser() user: SessionUser, @Body() dto: EnsureRoomDto) {
-    return this.game.ensureRoom(dto.quizId, user.id);
+  async ensure(@CurrentUser() user: SessionUser, @Body() dto: EnsureRoomDto) {
+    const room = await this.game.ensureRoom(dto.quizId, user.id);
+    if (room) this.gateway.notifyRoom(room.code);
+    return room;
   }
 
   @Get(':roomId')
@@ -61,6 +71,11 @@ export class GameController {
     return this.game.getPlayer(roomId, nickname);
   }
 
+  @Get(':code/players/:nickname/answers')
+  playerAnswers(@Param('code') code: string, @Param('nickname') nickname: string) {
+    return this.game.getPlayerAnswers(code, nickname);
+  }
+
   @Get(':roomId/answers')
   @UseGuards(AuthGuard)
   answers(@CurrentUser() user: SessionUser, @Param('roomId') roomId: string) {
@@ -70,32 +85,49 @@ export class GameController {
   @Post(':roomId/start')
   @UseGuards(AuthGuard)
   @HttpCode(200)
-  start(@CurrentUser() user: SessionUser, @Param('roomId') roomId: string) {
-    return this.game.startRoom(roomId, user.id);
+  async start(@CurrentUser() user: SessionUser, @Param('roomId') roomId: string) {
+    const room = await this.game.startRoom(roomId, user.id);
+    this.gateway.notifyRoom(room.code);
+    return room;
   }
 
   @Post(':roomId/advance')
   @UseGuards(AuthGuard)
   @HttpCode(200)
-  advance(@CurrentUser() user: SessionUser, @Param('roomId') roomId: string) {
-    return this.game.advanceRoom(roomId, user.id);
+  async advance(@CurrentUser() user: SessionUser, @Param('roomId') roomId: string) {
+    const room = await this.game.advanceRoom(roomId, user.id);
+    this.gateway.notifyRoom(room.code);
+    return room;
   }
 
   @Post(':roomId/leaderboard')
   @UseGuards(AuthGuard)
   @HttpCode(200)
-  leaderboard(
+  async leaderboard(
     @CurrentUser() user: SessionUser,
     @Param('roomId') roomId: string,
     @Body() dto: LeaderboardDto,
   ) {
-    return this.game.setLeaderboard(roomId, user.id, dto.visible);
+    const room = await this.game.setLeaderboard(roomId, user.id, dto.visible);
+    this.gateway.notifyRoom(room.code);
+    return room;
+  }
+
+  @Post(':roomId/reveal')
+  @UseGuards(AuthGuard)
+  @HttpCode(200)
+  async reveal(@CurrentUser() user: SessionUser, @Param('roomId') roomId: string) {
+    const room = await this.game.revealRoom(roomId, user.id);
+    this.gateway.notifyRoom(room.code);
+    return room;
   }
 
   @Post(':roomId/close')
   @UseGuards(AuthGuard)
   @HttpCode(200)
-  close(@CurrentUser() user: SessionUser, @Param('roomId') roomId: string) {
-    return this.game.closeRoom(roomId, user.id);
+  async close(@CurrentUser() user: SessionUser, @Param('roomId') roomId: string) {
+    const room = await this.game.closeRoom(roomId, user.id);
+    this.gateway.notifyRoom(room.code);
+    return room;
   }
 }

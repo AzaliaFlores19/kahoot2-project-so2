@@ -1,10 +1,9 @@
-﻿"use client";
+"use client";
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Loader2, Lock, Mail } from "lucide-react";
 import { loginTeacher, registerTeacher } from "@/lib/api/auth";
-import { DEMO } from "@/lib/api/constants";
 import { useSession } from "@/lib/hooks/use-session";
 
 type Mode = "signin" | "signup";
@@ -42,21 +41,6 @@ export function TeacherAuthForm() {
     }
   };
 
-  const loginDemo = async () => {
-    setError(null);
-    setBusy(true);
-
-    try {
-      await loginTeacher(DEMO.teacherEmail, DEMO.teacherPassword);
-      await refresh();
-      router.replace("/docente");
-    } catch {
-      setError("No se pudo iniciar la sesión demo. Intenta de nuevo.");
-    } finally {
-      setBusy(false);
-    }
-  };
-
   const switchMode = () => {
     setMode(mode === "signin" ? "signup" : "signin");
     setError(null);
@@ -73,24 +57,7 @@ export function TeacherAuthForm() {
           : "Regístrate con tu correo y una contraseña."}
       </p>
 
-      {mode === "signin" ? (
-        <button
-          type="button"
-          onClick={loginDemo}
-          disabled={busy}
-          className="mt-6 inline-flex h-11 w-full items-center justify-center gap-2 rounded-lg border border-accent/25 bg-accent-soft/60 px-4 text-sm font-semibold text-accent transition-colors hover:border-accent/50 hover:bg-accent-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-canvas disabled:pointer-events-none disabled:opacity-45"
-        >
-          Entrar con la cuenta demo
-        </button>
-      ) : null}
-
-      <div className="my-6 flex items-center gap-3">
-        <span className="h-px flex-1 bg-line" />
-        <span className="eyebrow">o usa tu cuenta</span>
-        <span className="h-px flex-1 bg-line" />
-      </div>
-
-      <form onSubmit={handleSubmit} className="space-y-4">
+      <form onSubmit={handleSubmit} className="mt-6 space-y-4">
         <div>
           <label htmlFor="teacher-email" className="field-label">
             Correo

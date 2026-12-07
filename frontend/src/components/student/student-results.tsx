@@ -1,10 +1,9 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Home } from "lucide-react";
 import { Avatar } from "@/components/brand/avatar";
-import { LogoLink } from "@/components/brand/logo";
+import { Logo } from "@/components/brand/logo";
 import { Podium } from "@/components/game/podium";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
 import { Spinner } from "@/components/ui/spinner";
@@ -59,7 +58,13 @@ export function StudentResults({
     <div className="min-h-screen border-t-4 border-accent-fill">
       <header className="border-b border-line">
         <div className="mx-auto flex h-16 max-w-3xl items-center justify-between px-5 sm:px-6">
-          <LogoLink href="/" size="sm" />
+          <a
+            href="/"
+            aria-label="HootKa, volver al inicio"
+            className="inline-flex transition-opacity hover:opacity-70"
+          >
+            <Logo size="sm" />
+          </a>
           <ThemeToggle />
         </div>
       </header>
@@ -127,9 +132,9 @@ export function StudentResults({
           </div>
         ) : null}
 
-        <Link href="/" className="btn-primary mt-10 h-11 w-full">
+        <a href="/" className="btn-primary mt-10 h-11 w-full">
           <Home size={15} aria-hidden /> Unirme a otra sala
-        </Link>
+        </a>
       </main>
     </div>
   );
