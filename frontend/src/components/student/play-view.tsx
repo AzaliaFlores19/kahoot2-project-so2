@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Check, X } from "lucide-react";
 import { Avatar } from "@/components/brand/avatar";
+import { Logo } from "@/components/brand/logo";
 import { TimerRing } from "@/components/game/timer-ring";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
 import { LeaderboardOverlay } from "@/components/student/leaderboard-overlay";
@@ -241,6 +242,14 @@ export function PlayView({
       <header className="sticky top-0 z-30 border-b border-line bg-canvas">
         <div className="mx-auto flex h-14 max-w-3xl items-center justify-between gap-3 px-5 sm:px-6">
           <div className="flex min-w-0 items-center gap-2.5">
+            <a
+              href="/"
+              aria-label="HootKa, volver al inicio"
+              className="inline-flex shrink-0 transition-opacity hover:opacity-70"
+            >
+              <Logo size="sm" />
+            </a>
+            <span className="h-5 w-px shrink-0 bg-line" aria-hidden />
             <Avatar avatarKey={avatar} size="sm" />
             <span className="min-w-0 truncate text-sm font-medium">{nickname}</span>
             <span className="code-chip shrink-0 text-[10px]">{room.code}</span>

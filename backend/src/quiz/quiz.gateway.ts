@@ -20,11 +20,11 @@ export class QuizGateway implements OnGatewayConnection, OnGatewayDisconnect {
   server!: Server;
 
   handleConnection(client: Socket): void {
-    console.log(`cliente conectado: ${client.id}`);
+    console.log(`[socket] conectado ${client.id}`);
   }
 
   handleDisconnect(client: Socket): void {
-    console.log(`cliente desconectado: ${client.id}`);
+    console.log(`[socket] desconectado ${client.id}`);
   }
 
   /** Cada cliente entra a la sala del código para recibir sus actualizaciones. */
@@ -40,6 +40,7 @@ export class QuizGateway implements OnGatewayConnection, OnGatewayDisconnect {
     if (!code) return { ok: false };
 
     void client.join(`room:${code}`);
+    console.log(`[socket] ${client.id} unido a sala ${code}`);
     return { ok: true, code };
   }
 
