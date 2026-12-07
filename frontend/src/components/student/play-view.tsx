@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Check } from "lucide-react";
+import { Check, X } from "lucide-react";
 import { Avatar } from "@/components/brand/avatar";
 import { TimerRing } from "@/components/game/timer-ring";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
@@ -25,7 +25,11 @@ type SafeQuestion = {
   correct_index?: number;
 };
 
-type RevealedResult = { is_correct: boolean; points: number };
+type RevealedResult = {
+  is_correct: boolean;
+  points: number;
+  choice_index: number;
+};
 
 function mapSubmitError(code?: string): string {
   switch (code) {
@@ -157,7 +161,7 @@ export function PlayView({
         );
       })
       .catch(() => {
-        // Si falla, el resultado igual se muestra sin resaltar la opción.
+        // Si falla, el resultado se muestra sin resaltar la opción.
       });
 
     return () => {
@@ -185,8 +189,12 @@ export function PlayView({
 
         setRevealed(
           mine
-            ? { is_correct: mine.is_correct, points: mine.points_awarded }
-            : { is_correct: false, points: 0 }
+            ? {
+                is_correct: mine.is_correct,
+                points: mine.points_awarded,
+                choice_index: mine.choice_index,
+              }
+            : { is_correct: false, points: 0, choice_index: -1 }
         );
       })
       .catch(() => {
@@ -220,6 +228,14 @@ export function PlayView({
     setSubmitted(true);
   };
 
+  const sorted = [...standings].sort((a, b) => b.score - a.score);
+  const myRank = sorted.findIndex((player) => player.nickname === nickname) + 1;
+  const myChoice = revealed?.choice_index ?? selected;
+  const correctOption =
+    question && question.correct_index !== undefined
+      ? question.options[question.correct_index]
+      : null;
+
   return (
     <div className="min-h-screen border-t-4 border-accent-fill">
       <header className="sticky top-0 z-30 border-b border-line bg-canvas">
@@ -249,14 +265,14 @@ export function PlayView({
           </div>
         ) : null}
 
-        {question ? (
+        {question && !isRevealed ? (
           <div key={question.question_id} className="animate-rise">
             <div className="flex items-start justify-between gap-4">
               <span className="eyebrow pt-2">
                 Pregunta {String(question.position).padStart(2, "0")}
               </span>
               <TimerRing
-                secondsLeft={isRevealed ? 0 : secondsLeft}
+                secondsLeft={secondsLeft}
                 totalSeconds={question.time_limit_seconds}
               />
             </div>
@@ -268,7 +284,6 @@ export function PlayView({
             <div className="mt-8 grid gap-3 sm:grid-cols-2">
               {question.options.map((option, index) => {
                 const color = ROOM_COLORS[index];
-                const isCorrect = isRevealed && index === question.correct_index;
                 const isChosen = selected === index;
 
                 return (
@@ -276,18 +291,15 @@ export function PlayView({
                     key={index}
                     type="button"
                     onClick={() => pick(index)}
-                    disabled={submitted || isRevealed || timeUp}
+                    disabled={submitted || timeUp}
                     className={`rounded-xl p-5 text-left transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-canvas active:translate-y-px disabled:cursor-default ${color.bg} ${color.text} ${color.hover} ${
-                      isRevealed && !isCorrect ? "opacity-40" : ""
-                    } ${isCorrect ? "ring-2 ring-ink ring-offset-2 ring-offset-canvas" : ""} ${
-                      isChosen && !isRevealed
+                      isChosen
                         ? "ring-2 ring-ink ring-offset-2 ring-offset-canvas"
                         : ""
                     }`}
                   >
-                    <span className="flex items-center justify-between font-mono text-xs opacity-80">
+                    <span className="font-mono text-xs opacity-80">
                       {LETTERS[index]}
-                      {isCorrect ? <Check size={13} aria-hidden /> : null}
                     </span>
                     <span className="mt-6 block text-lg font-semibold leading-snug">
                       {option}
@@ -297,7 +309,7 @@ export function PlayView({
               })}
             </div>
 
-            {!isRevealed && submitted ? (
+            {submitted ? (
               <div className="mt-8 rounded-xl border border-line bg-surface p-8 text-center">
                 <span
                   className="mx-auto mb-4 block h-8 w-8 animate-spin rounded-full border-2 border-line border-t-accent"
@@ -310,31 +322,72 @@ export function PlayView({
               </div>
             ) : null}
 
-            {!isRevealed && !submitted && timeUp ? <TimeUpOverlay /> : null}
+            {!submitted && timeUp ? <TimeUpOverlay /> : null}
+          </div>
+        ) : null}
 
-            {isRevealed ? (
-              <div
-                className={`mt-8 rounded-xl border p-6 text-center ${
-                  revealed?.is_correct
-                    ? "border-emerald-500/30 bg-emerald-500/10"
-                    : "border-rose-500/30 bg-rose-500/10"
-                }`}
-              >
-                <p className="text-lg font-semibold">
-                  {revealed
-                    ? revealed.is_correct
-                      ? "¡Correcto!"
-                      : "Incorrecto"
-                    : "Calculando resultado…"}
-                </p>
-                <p className="mt-1 font-mono text-2xl font-semibold tabular-nums">
-                  {revealed?.is_correct ? `+${revealed.points}` : "+0"} pts
-                </p>
-                <p className="mt-2 text-xs text-muted">
-                  Total: {me?.score ?? 0} pts
+        {question && isRevealed ? (
+          <div className="animate-rise flex min-h-[70vh] flex-col items-center justify-center text-center">
+            <div
+              className={`flex h-32 w-32 items-center justify-center rounded-full text-white shadow-lg ${
+                revealed
+                  ? revealed.is_correct
+                    ? "bg-emerald-500"
+                    : "bg-rose-500"
+                  : "bg-zinc-400"
+              }`}
+            >
+              {revealed ? (
+                revealed.is_correct ? (
+                  <Check size={64} strokeWidth={3} aria-hidden />
+                ) : (
+                  <X size={64} strokeWidth={3} aria-hidden />
+                )
+              ) : (
+                <span className="h-10 w-10 animate-spin rounded-full border-4 border-white/40 border-t-white" />
+              )}
+            </div>
+
+            <h1 className="mt-8 font-display text-4xl font-semibold tracking-[-0.03em]">
+              {revealed
+                ? revealed.is_correct
+                  ? "¡Correcto!"
+                  : "Incorrecto"
+                : "Calculando…"}
+            </h1>
+
+            <p className="mt-4 font-mono text-5xl font-bold tabular-nums text-accent">
+              {revealed && revealed.is_correct ? `+${revealed.points}` : "+0"}
+            </p>
+            <p className="mt-1 text-sm text-muted">puntos en esta pregunta</p>
+
+            <div className="mt-8 flex items-center gap-3 rounded-xl border border-line bg-surface px-5 py-3">
+              <Avatar avatarKey={avatar} size="sm" />
+              <div className="text-left">
+                <p className="text-sm font-semibold">{nickname}</p>
+                <p className="font-mono text-xs tabular-nums text-muted">
+                  {me?.score ?? 0} pts · puesto #{myRank || "—"}
                 </p>
               </div>
-            ) : null}
+            </div>
+
+            <div className="mt-8 max-w-md text-sm text-muted">
+              <p>
+                Respuesta correcta:{" "}
+                <span className="font-semibold text-ink">
+                  {correctOption ?? "—"}
+                </span>
+              </p>
+              <p className="mt-2">
+                {myChoice === null || myChoice < 0
+                  ? "No respondiste esta pregunta."
+                  : `Tu respuesta: ${question.options[myChoice] ?? "—"}`}
+              </p>
+            </div>
+
+            <p className="mt-10 font-mono text-[10px] uppercase tracking-[0.16em] text-muted">
+              Esperando la clasificación…
+            </p>
           </div>
         ) : null}
       </main>

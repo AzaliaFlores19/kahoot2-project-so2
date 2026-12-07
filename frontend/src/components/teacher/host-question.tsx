@@ -184,9 +184,9 @@ export function HostQuestion({
 
       <div className="mt-8 flex flex-wrap items-center gap-2">
         {!revealed ? (
-          <button type="button" onClick={onReveal} className="btn-primary h-11 px-5">
+          <button type="button" onClick={onReveal} className="btn-outline h-11">
             <Eye size={16} aria-hidden />
-            Revelar respuesta
+            Terminar ahora
           </button>
         ) : !showBoard ? (
           <button
@@ -212,27 +212,6 @@ export function HostQuestion({
             )}
           </button>
         )}
-
-        {revealed && !showBoard && !isLast ? (
-          <button
-            type="button"
-            onClick={onNext}
-            className="btn-outline h-11"
-          >
-            Siguiente pregunta
-            <SkipForward size={16} aria-hidden />
-          </button>
-        ) : null}
-
-        {showBoard ? (
-          <button
-            type="button"
-            onClick={() => onShowLeaderboard(false)}
-            className="btn-outline h-11"
-          >
-            Ocultar clasificación
-          </button>
-        ) : null}
 
         <button
           type="button"
