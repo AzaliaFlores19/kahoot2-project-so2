@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Check, Copy, Home, LogOut, Trophy } from "lucide-react";
 import { LogoLink } from "@/components/brand/logo";
 import { AppHeader } from "@/components/layout/app-header";
@@ -10,9 +10,11 @@ import { ThemeToggle } from "@/components/layout/theme-toggle";
 import { HostLobby } from "@/components/teacher/host-lobby";
 import { HostQuestion } from "@/components/teacher/host-question";
 import { HostResults } from "@/components/teacher/host-results";
+import { Podium } from "@/components/game/podium";
 import { ConfirmModal } from "@/components/ui/confirm-modal";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Spinner } from "@/components/ui/spinner";
+import { useRoomSocket } from "@/lib/hooks/use-room-socket";
 import { listAnswers } from "@/lib/api/answers";
 import { listPlayers } from "@/lib/api/players";
 import { listQuestions } from "@/lib/api/questions";
@@ -22,6 +24,7 @@ import {
   closeRoom,
   ensureRoom,
   getRoomById,
+  revealRoom,
   setRoomLeaderboard,
   startRoom,
 } from "@/lib/api/rooms";
@@ -43,13 +46,19 @@ export default function HostRoomView() {
   const [copied, setCopied] = useState(false);
   const [confirmEnd, setConfirmEnd] = useState(false);
   const [ending, setEnding] = useState(false);
+  const [showPodium, setShowPodium] = useState(false);
+
+  const refreshRef = useRef<() => void>(() => {});
+  const refreshNow = useCallback(() => refreshRef.current(), []);
+
+  useRoomSocket(room?.code ?? null, refreshNow);
 
   useEffect(() => {
     let cancelled = false;
     let poll: ReturnType<typeof setInterval> | null = null;
 
     const watchRoom = (roomId: string) => {
-      const refresh = () => {
+      const reload = () => {
         listPlayers(roomId)
           .then((rows) => {
             if (!cancelled) setPlayers(rows);
@@ -67,8 +76,10 @@ export default function HostRoomView() {
           .catch(() => {});
       };
 
-      refresh();
-      poll = setInterval(refresh, 2000);
+      refreshRef.current = reload;
+      reload();
+      // Respaldo por sondeo; Socket.IO notifica los cambios al instante.
+      poll = setInterval(reload, 4000);
     };
 
     const setup = async () => {
@@ -155,6 +166,17 @@ export default function HostRoomView() {
       setActionError("No se pudo actualizar el podio.");
     }
   };
+
+  const handleReveal = useCallback(async () => {
+    if (!room) return;
+    setActionError(null);
+    try {
+      const updated = await revealRoom(room.id);
+      if (updated) setRoom(updated);
+    } catch {
+      setActionError("No se pudo revelar la respuesta.");
+    }
+  }, [room]);
 
   const handleEnd = async () => {
     if (!room) return;
@@ -252,6 +274,15 @@ export default function HostRoomView() {
         }
         actions={
           <>
+            <button
+              type="button"
+              onClick={() => setShowPodium(true)}
+              className="btn-ghost p-2"
+              title="Ver podio"
+              aria-label="Ver podio en vivo"
+            >
+              <Trophy size={16} aria-hidden />
+            </button>
             <ThemeToggle />
             <button
               type="button"
@@ -303,6 +334,7 @@ export default function HostRoomView() {
             players={players}
             isLast={isLast}
             onNext={handleNext}
+            onReveal={handleReveal}
             onEnd={() => setConfirmEnd(true)}
             onShowLeaderboard={handleShowLeaderboard}
           />
@@ -318,6 +350,33 @@ export default function HostRoomView() {
           />
         )}
       </main>
+
+      {showPodium ? (
+        <div className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-10 bg-canvas/95 px-6 py-10 backdrop-blur">
+          <div className="text-center">
+            <p className="eyebrow">Vista previa</p>
+            <h2 className="mt-2 font-display text-3xl font-semibold tracking-tight">
+              Podio en vivo
+            </h2>
+          </div>
+          <Podium
+            standings={[...players]
+              .sort((a, b) => b.score - a.score)
+              .map((player) => ({
+                nickname: player.nickname,
+                score: player.score,
+                avatar: player.avatar,
+              }))}
+          />
+          <button
+            type="button"
+            onClick={() => setShowPodium(false)}
+            className="btn-outline h-11"
+          >
+            Cerrar vista previa
+          </button>
+        </div>
+      ) : null}
 
       <ConfirmModal
         open={confirmEnd}

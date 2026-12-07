@@ -1,8 +1,11 @@
 import {
   type OnGatewayConnection,
   type OnGatewayDisconnect,
+  SubscribeMessage,
   WebSocketGateway,
   WebSocketServer,
+  ConnectedSocket,
+  MessageBody,
 } from '@nestjs/websockets';
 import type { Server, Socket } from 'socket.io';
 
@@ -22,5 +25,26 @@ export class QuizGateway implements OnGatewayConnection, OnGatewayDisconnect {
 
   handleDisconnect(client: Socket): void {
     console.log(`cliente desconectado: ${client.id}`);
+  }
+
+  /** Cada cliente entra a la sala del código para recibir sus actualizaciones. */
+  @SubscribeMessage('session:join')
+  joinRoom(
+    @ConnectedSocket() client: Socket,
+    @MessageBody() payload: { code?: string },
+  ): { ok: boolean; code?: string } {
+    const code = String(payload?.code ?? '')
+      .trim()
+      .toUpperCase();
+
+    if (!code) return { ok: false };
+
+    void client.join(`room:${code}`);
+    return { ok: true, code };
+  }
+
+  /** Avisa a todos los clientes de una sala que deben refrescar su estado. */
+  notifyRoom(code: string): void {
+    this.server?.to(`room:${code}`).emit('room:update', { code });
   }
 }

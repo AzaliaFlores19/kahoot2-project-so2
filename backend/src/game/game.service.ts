@@ -255,6 +255,7 @@ export class GameService {
       prompt: question.prompt,
       options: question.options,
       time_limit_seconds: question.time_limit_seconds,
+      ...(room.show_answer ? { correct_index: question.correct_index } : {}),
     };
   }
 

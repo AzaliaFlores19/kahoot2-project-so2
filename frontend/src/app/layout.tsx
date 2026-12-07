@@ -34,7 +34,7 @@ try {
 `;
 
 export const metadata: Metadata = {
-  title: "Kahoot | Sistemas Operativos II",
+  title: "HootKa | Sistemas Operativos II",
   description: "Plataforma de cuestionarios en tiempo real",
 };
 

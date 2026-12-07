@@ -37,6 +37,7 @@ export type Room = {
   status: RoomStatus;
   current_question: number;
   question_started_at: string | null;
+  show_answer: boolean;
   show_leaderboard: boolean;
 };
 
@@ -66,12 +67,24 @@ export type RoomQuestionResult =
       prompt: string;
       options: unknown;
       time_limit_seconds: number;
+      /** Solo se envía cuando la sala ya reveló la respuesta. */
+      correct_index?: number;
     }
   | { ok: false; error: string };
 
+/** La respuesta aceptada nunca informa acierto ni puntos: eso se revela después. */
 export type SubmitAnswerResult = {
   ok: boolean;
   error?: string;
-  is_correct?: boolean;
-  points?: number;
 };
+
+export type RevealedAnswer = {
+  question_id: string;
+  choice_index: number;
+  is_correct: boolean;
+  points_awarded: number;
+};
+
+export type PlayerAnswersResult =
+  | { ok: true; revealed: boolean; answers: RevealedAnswer[] }
+  | { ok: false; error: string };

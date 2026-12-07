@@ -1,17 +1,17 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { Check } from "lucide-react";
 import { Avatar } from "@/components/brand/avatar";
 import { TimerRing } from "@/components/game/timer-ring";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
-import { AnswerFeedback } from "@/components/student/answer-feedback";
 import { LeaderboardOverlay } from "@/components/student/leaderboard-overlay";
 import { TimeUpOverlay } from "@/components/student/time-up-overlay";
 import { Spinner } from "@/components/ui/spinner";
 import { useCountdown } from "@/lib/hooks/use-countdown";
 import { submitAnswer } from "@/lib/api/answers";
 import { getPlayer, listPlayers } from "@/lib/api/players";
-import { getRoomQuestion } from "@/lib/api/rooms";
+import { getPlayerAnswers, getRoomQuestion } from "@/lib/api/rooms";
 import { LETTERS, ROOM_COLORS } from "@/lib/api/constants";
 import type { Player, Room } from "@/lib/api/types";
 import { parseOptions, elapsedMsSince } from "@/lib/api/utils";
@@ -22,9 +22,10 @@ type SafeQuestion = {
   prompt: string;
   options: string[];
   time_limit_seconds: number;
+  correct_index?: number;
 };
 
-type AnswerResult = { correct: boolean; points: number };
+type RevealedResult = { is_correct: boolean; points: number };
 
 function mapSubmitError(code?: string): string {
   switch (code) {
@@ -51,7 +52,8 @@ export function PlayView({
   const [question, setQuestion] = useState<SafeQuestion | null>(null);
   const [questionError, setQuestionError] = useState<string | null>(null);
   const [selected, setSelected] = useState<number | null>(null);
-  const [result, setResult] = useState<AnswerResult | null>(null);
+  const [submitted, setSubmitted] = useState(false);
+  const [revealed, setRevealed] = useState<RevealedResult | null>(null);
   const [me, setMe] = useState<Player | null>(null);
   const [standings, setStandings] = useState<Player[]>([]);
 
@@ -64,6 +66,7 @@ export function PlayView({
     question?.time_limit_seconds ?? 20
   );
   const timeUp = secondsLeft <= 0;
+  const isRevealed = room.show_answer;
 
   useEffect(() => {
     let cancelled = false;
@@ -71,7 +74,8 @@ export function PlayView({
     const load = async () => {
       setQuestionError(null);
       setSelected(null);
-      setResult(null);
+      setSubmitted(false);
+      setRevealed(null);
       lockedRef.current = false;
 
       try {
@@ -95,6 +99,7 @@ export function PlayView({
           prompt: response.prompt,
           options: parseOptions(response.options),
           time_limit_seconds: response.time_limit_seconds,
+          correct_index: response.correct_index,
         });
       } catch {
         if (!cancelled) {
@@ -129,7 +134,7 @@ export function PlayView({
     };
 
     void refresh();
-    const interval = setInterval(() => void refresh(), 2000);
+    const interval = setInterval(() => void refresh(), 4000);
 
     return () => {
       cancelled = true;
@@ -137,8 +142,40 @@ export function PlayView({
     };
   }, [room.id, nickname]);
 
+  // Acierto y puntos solo se consultan cuando la sala ya reveló la respuesta.
+  useEffect(() => {
+    if (!isRevealed || !question) {
+      setRevealed(null);
+      return;
+    }
+
+    let cancelled = false;
+
+    getPlayerAnswers(room.code, nickname)
+      .then((response) => {
+        if (cancelled || !response.ok || !response.revealed) return;
+
+        const mine = response.answers.find(
+          (answer) => answer.question_id === question.question_id
+        );
+
+        setRevealed(
+          mine
+            ? { is_correct: mine.is_correct, points: mine.points_awarded }
+            : { is_correct: false, points: 0 }
+        );
+      })
+      .catch(() => {
+        // Sin datos: se muestra "calculando" hasta el siguiente ciclo.
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isRevealed, question, room.code, nickname]);
+
   const pick = async (choiceIndex: number) => {
-    if (lockedRef.current || timeUp || !question) return;
+    if (lockedRef.current || timeUp || !question || submitted) return;
 
     lockedRef.current = true;
     setSelected(choiceIndex);
@@ -152,12 +189,11 @@ export function PlayView({
     });
 
     if (!response.ok) {
-      setResult({ correct: false, points: 0 });
       setQuestionError(mapSubmitError(response.error));
       return;
     }
 
-    setResult({ correct: response.is_correct ?? false, points: response.points ?? 0 });
+    setSubmitted(true);
   };
 
   return (
@@ -185,22 +221,18 @@ export function PlayView({
 
         {!question && questionError ? (
           <div className="rounded-xl border border-dashed border-line bg-surface/60 p-8 text-center">
-            <p className="text-sm font-medium">
-              {questionError === "room_not_active"
-                ? "Esperando la siguiente pregunta…"
-                : "Preparando la partida…"}
-            </p>
+            <p className="text-sm font-medium">{questionError}</p>
           </div>
         ) : null}
 
-        {question && !result && !timeUp ? (
+        {question ? (
           <div key={question.question_id} className="animate-rise">
             <div className="flex items-start justify-between gap-4">
               <span className="eyebrow pt-2">
                 Pregunta {String(question.position).padStart(2, "0")}
               </span>
               <TimerRing
-                secondsLeft={secondsLeft}
+                secondsLeft={isRevealed ? 0 : secondsLeft}
                 totalSeconds={question.time_limit_seconds}
               />
             </div>
@@ -212,20 +244,26 @@ export function PlayView({
             <div className="mt-8 grid gap-3 sm:grid-cols-2">
               {question.options.map((option, index) => {
                 const color = ROOM_COLORS[index];
+                const isCorrect = isRevealed && index === question.correct_index;
+                const isChosen = selected === index;
 
                 return (
                   <button
                     key={index}
                     type="button"
                     onClick={() => pick(index)}
-                    className={`rounded-xl p-5 text-left transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-canvas active:translate-y-px ${color.bg} ${color.text} ${color.hover} ${
-                      selected === index
+                    disabled={submitted || isRevealed || timeUp}
+                    className={`rounded-xl p-5 text-left transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-canvas active:translate-y-px disabled:cursor-default ${color.bg} ${color.text} ${color.hover} ${
+                      isRevealed && !isCorrect ? "opacity-40" : ""
+                    } ${isCorrect ? "ring-2 ring-ink ring-offset-2 ring-offset-canvas" : ""} ${
+                      isChosen && !isRevealed
                         ? "ring-2 ring-ink ring-offset-2 ring-offset-canvas"
                         : ""
                     }`}
                   >
-                    <span className="font-mono text-xs opacity-80">
+                    <span className="flex items-center justify-between font-mono text-xs opacity-80">
                       {LETTERS[index]}
+                      {isCorrect ? <Check size={13} aria-hidden /> : null}
                     </span>
                     <span className="mt-6 block text-lg font-semibold leading-snug">
                       {option}
@@ -234,20 +272,46 @@ export function PlayView({
                 );
               })}
             </div>
+
+            {!isRevealed && submitted ? (
+              <div className="mt-8 rounded-xl border border-line bg-surface p-8 text-center">
+                <span
+                  className="mx-auto mb-4 block h-8 w-8 animate-spin rounded-full border-2 border-line border-t-accent"
+                  aria-hidden
+                />
+                <p className="text-lg font-semibold">Respuesta enviada</p>
+                <p className="mt-2 text-sm text-muted">
+                  Esperando a los demás participantes…
+                </p>
+              </div>
+            ) : null}
+
+            {!isRevealed && !submitted && timeUp ? <TimeUpOverlay /> : null}
+
+            {isRevealed ? (
+              <div
+                className={`mt-8 rounded-xl border p-6 text-center ${
+                  revealed?.is_correct
+                    ? "border-emerald-500/30 bg-emerald-500/10"
+                    : "border-rose-500/30 bg-rose-500/10"
+                }`}
+              >
+                <p className="text-lg font-semibold">
+                  {revealed
+                    ? revealed.is_correct
+                      ? "¡Correcto!"
+                      : "Incorrecto"
+                    : "Calculando resultado…"}
+                </p>
+                <p className="mt-1 font-mono text-2xl font-semibold tabular-nums">
+                  {revealed?.is_correct ? `+${revealed.points}` : "+0"} pts
+                </p>
+                <p className="mt-2 text-xs text-muted">
+                  Total: {me?.score ?? 0} pts
+                </p>
+              </div>
+            ) : null}
           </div>
-        ) : null}
-
-        {result ? (
-          <AnswerFeedback
-            correct={result.correct}
-            points={result.points}
-            score={me?.score ?? 0}
-            avatar={avatar}
-          />
-        ) : null}
-
-        {!result && timeUp && question && !room.show_leaderboard ? (
-          <TimeUpOverlay />
         ) : null}
       </main>
 
