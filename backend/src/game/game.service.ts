@@ -336,6 +336,21 @@ export class GameService {
       throw error;
     }
 
+    // Si ya respondieron todos los jugadores, la pregunta termina sola.
+    const [playerCount, answerCount] = await Promise.all([
+      this.prisma.player.count({ where: { room_id: room.id } }),
+      this.prisma.answer.count({
+        where: { room_id: room.id, question_id: question.id },
+      }),
+    ]);
+
+    if (playerCount > 0 && answerCount >= playerCount) {
+      await this.prisma.room.update({
+        where: { id: room.id },
+        data: { show_answer: true },
+      });
+    }
+
     return { ok: true };
   }
 
