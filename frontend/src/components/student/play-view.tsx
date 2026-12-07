@@ -142,6 +142,30 @@ export function PlayView({
     };
   }, [room.id, nickname]);
 
+  // Al revelarse, se vuelve a pedir la pregunta para conocer la opción correcta
+  // sin borrar lo que el estudiante ya seleccionó.
+  useEffect(() => {
+    if (!isRevealed || !question) return;
+
+    let cancelled = false;
+
+    getRoomQuestion(room.code)
+      .then((response) => {
+        if (cancelled || !response.ok) return;
+        setQuestion((current) =>
+          current ? { ...current, correct_index: response.correct_index } : current
+        );
+      })
+      .catch(() => {
+        // Si falla, el resultado igual se muestra sin resaltar la opción.
+      });
+
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isRevealed, room.code, question?.question_id]);
+
   // Acierto y puntos solo se consultan cuando la sala ya reveló la respuesta.
   useEffect(() => {
     if (!isRevealed || !question) {
