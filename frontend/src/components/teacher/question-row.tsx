@@ -4,17 +4,24 @@ import { parseOptions } from "@/lib/api/utils";
 
 export function QuestionRow({
   question,
+  highlighted = false,
   onEdit,
   onDelete,
 }: {
   question: Question;
+  highlighted?: boolean;
   onEdit: (question: Question) => void;
   onDelete: (question: Question) => void;
 }) {
   const options = parseOptions(question.options);
 
   return (
-    <div className="flex items-start gap-4 px-5 py-4">
+    <div
+      id={`question-${question.id}`}
+      className={`flex scroll-mt-28 items-start gap-4 px-5 py-4 transition-colors ${
+        highlighted ? "bg-accent-soft/60" : ""
+      }`}
+    >
       <span className="w-6 shrink-0 pt-0.5 font-mono text-xs text-accent">
         {String(question.position).padStart(2, "0")}
       </span>

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
-import { ArrowLeft, Check, Plus, Play } from "lucide-react";
+import { ArrowLeft, Check, Loader2, Plus, Play } from "lucide-react";
 import { LogoLink } from "@/components/brand/logo";
 import { AppHeader } from "@/components/layout/app-header";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
@@ -11,6 +11,7 @@ import { QuestionForm } from "@/components/teacher/question-form";
 import { QuestionRow } from "@/components/teacher/question-row";
 import { ConfirmModal } from "@/components/ui/confirm-modal";
 import { EmptyState } from "@/components/ui/empty-state";
+import { Modal } from "@/components/ui/modal";
 import { Spinner } from "@/components/ui/spinner";
 import { EMPTY_OPTIONS, MIN_QUESTIONS } from "@/lib/api/constants";
 import {
@@ -23,6 +24,15 @@ import { getQuiz } from "@/lib/api/quizzes";
 import type { Question, Quiz } from "@/lib/api/types";
 import { parseOptions } from "@/lib/api/utils";
 
+type SaveMode = "close" | "another";
+
+const blankDraft = (): DraftQuestion => ({
+  prompt: "",
+  options: [...EMPTY_OPTIONS],
+  correct_index: 0,
+  time_limit_seconds: 20,
+});
+
 export default function QuizEditorView() {
   const params = useParams<{ quizId: string }>();
   const quizId = params.quizId;
@@ -32,8 +42,10 @@ export default function QuizEditorView() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [draft, setDraft] = useState<DraftQuestion | null>(null);
   const [draftError, setDraftError] = useState<string | null>(null);
-  const [saving, setSaving] = useState(false);
+  const [draftNotice, setDraftNotice] = useState<string | null>(null);
+  const [saving, setSaving] = useState<SaveMode | null>(null);
   const [showSaved, setShowSaved] = useState(false);
+  const [highlightedId, setHighlightedId] = useState<string | null>(null);
   const [questionToDelete, setQuestionToDelete] = useState<Question | null>(null);
   const [deleting, setDeleting] = useState(false);
 
@@ -70,22 +82,35 @@ export default function QuizEditorView() {
     return () => clearTimeout(timeout);
   }, [showSaved]);
 
+  useEffect(() => {
+    if (!highlightedId) return;
+    const timeout = setTimeout(() => setHighlightedId(null), 2600);
+    return () => clearTimeout(timeout);
+  }, [highlightedId]);
+
   const reloadQuestions = async () => {
-    setQuestions(await listQuestions(quizId));
+    const rows = await listQuestions(quizId);
+    setQuestions(rows);
+    return rows;
+  };
+
+  const scrollToQuestion = (questionId: string) => {
+    window.setTimeout(() => {
+      document
+        .getElementById(`question-${questionId}`)
+        ?.scrollIntoView({ behavior: "smooth", block: "center" });
+    }, 140);
   };
 
   const startNew = () => {
     setDraftError(null);
-    setDraft({
-      prompt: "",
-      options: [...EMPTY_OPTIONS],
-      correct_index: 0,
-      time_limit_seconds: 20,
-    });
+    setDraftNotice(null);
+    setDraft(blankDraft());
   };
 
   const startEdit = (question: Question) => {
     setDraftError(null);
+    setDraftNotice(null);
     setDraft({
       id: question.id,
       prompt: question.prompt,
@@ -95,8 +120,15 @@ export default function QuizEditorView() {
     });
   };
 
-  const handleSave = async () => {
-    if (!draft || !questions) return;
+  const closeDraft = () => {
+    if (saving) return;
+    setDraft(null);
+    setDraftError(null);
+    setDraftNotice(null);
+  };
+
+  const handleSave = async (mode: SaveMode) => {
+    if (!draft || saving) return;
 
     if (!draft.prompt.trim()) {
       setDraftError("Escribe la pregunta.");
@@ -107,17 +139,30 @@ export default function QuizEditorView() {
       return;
     }
 
-    setSaving(true);
+    setSaving(mode);
     setDraftError(null);
+    setDraftNotice(null);
     try {
-      await saveQuestion(quizId, draft);
-      setDraft(null);
+      const saved = await saveQuestion(quizId, draft);
       setShowSaved(true);
       await reloadQuestions();
+
+      if (mode === "another") {
+        setDraft(blankDraft());
+        setDraftNotice("Pregunta guardada. Escribe la siguiente.");
+        window.setTimeout(
+          () => document.getElementById("question-prompt")?.focus(),
+          0
+        );
+      } else {
+        setHighlightedId(saved.id);
+        setDraft(null);
+        scrollToQuestion(saved.id);
+      }
     } catch {
       setDraftError("No se pudo guardar la pregunta. Intenta de nuevo.");
     } finally {
-      setSaving(false);
+      setSaving(null);
     }
   };
 
@@ -127,6 +172,7 @@ export default function QuizEditorView() {
     setDeleting(true);
     try {
       await deleteQuestionAndReorder(questionToDelete.id, quizId);
+      if (highlightedId === questionToDelete.id) setHighlightedId(null);
       setQuestionToDelete(null);
       setDraft(null);
       await reloadQuestions();
@@ -198,6 +244,24 @@ export default function QuizEditorView() {
             <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-ink-soft">
               {questions.length} preguntas · mínimo {MIN_QUESTIONS}
             </span>
+          </div>
+        </div>
+
+        <div className="sticky top-[4.25rem] z-20 mt-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-surface/95 px-4 py-3 shadow-sm backdrop-blur">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <span className="eyebrow">Preguntas</span>
+            <span className="font-mono text-xs tabular-nums text-muted">
+              {questions.length} guardadas
+            </span>
+            <span
+              className={`font-mono text-[10px] uppercase tracking-[0.14em] ${
+                canOpenRoom ? "text-accent" : "text-muted"
+              }`}
+            >
+              {canOpenRoom
+                ? "Listo para jugar"
+                : `Faltan ${MIN_QUESTIONS - questions.length} para abrir`}
+            </span>
             {showSaved ? (
               <span
                 role="status"
@@ -207,35 +271,53 @@ export default function QuizEditorView() {
               </span>
             ) : null}
           </div>
+          <div className="flex shrink-0 items-center gap-2">
+            <Link
+              href={`/docente/sala/${quiz.id}`}
+              aria-disabled={!canOpenRoom}
+              aria-label="Abrir sala en vivo"
+              title={
+                canOpenRoom
+                  ? "Abrir sala en vivo"
+                  : `Faltan ${MIN_QUESTIONS - questions.length} preguntas`
+              }
+              className={`btn-outline h-9 w-9 px-0 sm:w-auto sm:px-3 ${
+                canOpenRoom ? "" : "pointer-events-none opacity-45"
+              }`}
+            >
+              <Play size={15} aria-hidden />
+              <span className="hidden sm:inline">Abrir sala</span>
+            </Link>
+            <button
+              type="button"
+              onClick={startNew}
+              className="btn-primary h-9 px-3"
+            >
+              <Plus size={16} aria-hidden />
+              <span className="hidden sm:inline">Añadir pregunta</span>
+              <span className="sm:hidden">Añadir</span>
+            </button>
+          </div>
         </div>
-
-        {draft ? (
-          <QuestionForm
-            draft={draft}
-            nextNumber={questions.length + 1}
-            saving={saving}
-            error={draftError}
-            onChange={setDraft}
-            onSave={handleSave}
-            onCancel={() => {
-              setDraft(null);
-              setDraftError(null);
-            }}
-          />
-        ) : null}
 
         {questions.length === 0 ? (
           <EmptyState
-            className="mt-8"
+            className="mt-4"
             title="Sin preguntas todavía"
-            description='Añade la primera con "Añadir pregunta". Necesitas 10 para abrir la sala.'
+            description="Añade la primera con el botón de arriba. Necesitas 10 para abrir la sala."
+            action={
+              <button type="button" onClick={startNew} className="btn-outline h-9">
+                <Plus size={16} aria-hidden /> Añadir la primera
+              </button>
+            }
           />
         ) : (
-          <div className="mt-8 divide-y divide-line overflow-hidden rounded-xl border border-line bg-surface">
+          <div className="mt-4 divide-y divide-line overflow-hidden rounded-xl border border-line bg-surface">
             {questions.map((question) => (
               <QuestionRow
                 key={question.id}
                 question={question}
+                highlighted={highlightedId === question.id}
                 onEdit={startEdit}
                 onDelete={setQuestionToDelete}
               />
@@ -243,27 +325,81 @@ export default function QuizEditorView() {
           </div>
         )}
 
-        {!draft ? (
-          <button type="button" onClick={startNew} className="btn-outline mt-4 h-10">
-            <Plus size={16} aria-hidden /> Añadir pregunta
-          </button>
-        ) : null}
-
-        <div className="sticky bottom-4 mt-10 flex flex-col gap-3 rounded-xl border border-line bg-surface p-3 sm:flex-row sm:items-center sm:justify-between">
-          <p className="px-1 font-mono text-[10px] uppercase tracking-[0.14em] text-muted">
-            {canOpenRoom
-              ? "Listo para jugar"
-              : `Faltan ${MIN_QUESTIONS - questions.length} preguntas`}
-          </p>
-          <Link
-            href={`/docente/sala/${quiz.id}`}
-            aria-disabled={!canOpenRoom}
-            className={`btn-primary h-10 ${canOpenRoom ? "" : "pointer-events-none opacity-45"}`}
-          >
-            <Play size={15} aria-hidden /> Abrir sala en vivo
-          </Link>
-        </div>
       </main>
+
+      <Modal
+        open={Boolean(draft)}
+        onClose={closeDraft}
+        closeOnOverlay={false}
+        maxWidth="max-w-2xl"
+        title={draft?.id ? "Editar pregunta" : "Nueva pregunta"}
+        footer={
+          <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center">
+            <button
+              type="button"
+              onClick={closeDraft}
+              disabled={Boolean(saving)}
+              className="btn-ghost"
+            >
+              Cancelar
+            </button>
+
+            <div className="flex flex-col-reverse gap-2 sm:ml-auto sm:flex-row">
+              {draft && !draft.id ? (
+                <button
+                  type="button"
+                  onClick={() => void handleSave("another")}
+                  disabled={Boolean(saving)}
+                  className="btn-outline"
+                >
+                  {saving === "another" ? (
+                    <Loader2 size={16} className="animate-spin" aria-hidden />
+                  ) : (
+                    <Plus size={16} aria-hidden />
+                  )}
+                  Guardar y añadir otra
+                </button>
+              ) : null}
+
+              <button
+                type="button"
+                onClick={() => void handleSave("close")}
+                disabled={Boolean(saving)}
+                className="btn-primary"
+              >
+                {saving === "close" ? (
+                  <Loader2 size={16} className="animate-spin" aria-hidden />
+                ) : (
+                  <Check size={16} aria-hidden />
+                )}
+                {draft?.id ? "Guardar cambios" : "Añadir pregunta"}
+              </button>
+            </div>
+          </div>
+        }
+      >
+        {draft ? (
+          <>
+            {draftNotice ? (
+              <p
+                role="status"
+                className="mb-4 flex items-center gap-2 rounded-lg border border-accent/20 bg-accent-soft/60 px-3 py-2 text-sm text-accent"
+              >
+                <Check size={15} aria-hidden /> {draftNotice}
+              </p>
+            ) : null}
+            <QuestionForm
+              draft={draft}
+              nextNumber={questions.length + 1}
+              error={draftError}
+              onChange={(next) => {
+                setDraft(next);
+                if (draftNotice) setDraftNotice(null);
+              }}
+            />
+          </>
+        ) : null}
+      </Modal>
 
       <ConfirmModal
         open={Boolean(questionToDelete)}

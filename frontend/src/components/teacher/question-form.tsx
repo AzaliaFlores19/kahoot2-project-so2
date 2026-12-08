@@ -1,52 +1,45 @@
 "use client";
 
-import { Check, Loader2 } from "lucide-react";
-import { TIME_LIMITS } from "@/lib/api/constants";
+import { Check } from "lucide-react";
+import { LETTERS, ROOM_COLORS, TIME_LIMITS } from "@/lib/api/constants";
 import type { DraftQuestion } from "@/lib/api/questions";
 
 export function QuestionForm({
   draft,
   nextNumber,
-  saving,
   error,
   onChange,
-  onSave,
-  onCancel,
 }: {
   draft: DraftQuestion;
   nextNumber: number;
-  saving: boolean;
   error: string | null;
   onChange: (draft: DraftQuestion) => void;
-  onSave: () => void;
-  onCancel: () => void;
 }) {
   return (
-    <div className="mt-8 animate-rise rounded-xl border border-line bg-surface p-5 sm:p-6">
-      <div className="flex items-baseline justify-between gap-4">
-        <h2 className="font-display text-lg font-semibold">
-          {draft.id ? "Editar pregunta" : "Nueva pregunta"}
-        </h2>
-        <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-muted">
-          {draft.id ? "edición" : `posición ${String(nextNumber).padStart(2, "0")}`}
-        </span>
-      </div>
+    <div>
+      <p className="mb-4 font-mono text-[10px] uppercase tracking-[0.14em] text-muted">
+        {draft.id
+          ? "Editando una pregunta existente"
+          : `Se guardará como pregunta ${String(nextNumber).padStart(2, "0")}`}
+      </p>
 
-      <label htmlFor="question-prompt" className="field-label mt-5">
+      <label htmlFor="question-prompt" className="field-label">
         Enunciado
       </label>
       <textarea
         id="question-prompt"
+        data-autofocus
         value={draft.prompt}
         onChange={(event) => onChange({ ...draft, prompt: event.target.value })}
         placeholder="Escribe la pregunta..."
-        rows={2}
+        rows={3}
         className="input resize-none"
       />
 
-      <div className="mt-4 grid gap-3 sm:grid-cols-2">
+      <div className="mt-5 grid gap-3 sm:grid-cols-2">
         {draft.options.map((option, index) => {
-          const letter = String.fromCharCode(65 + index);
+          const letter = LETTERS[index];
+          const color = ROOM_COLORS[index];
           const isCorrect = draft.correct_index === index;
 
           return (
@@ -55,7 +48,7 @@ export function QuestionForm({
                 Opción {letter}
               </label>
               <span
-                className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 font-mono text-[11px] text-muted"
+                className={`pointer-events-none absolute left-2 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-md font-mono text-xs font-semibold ${color.bg} ${color.text}`}
                 aria-hidden
               >
                 {letter}
@@ -69,7 +62,7 @@ export function QuestionForm({
                   onChange({ ...draft, options });
                 }}
                 placeholder={`Opción ${letter}`}
-                className={`input pl-9 pr-12 ${
+                className={`input pl-12 pr-12 ${
                   isCorrect ? "border-ink ring-1 ring-ink" : ""
                 }`}
               />
@@ -92,7 +85,7 @@ export function QuestionForm({
         })}
       </div>
 
-      <div className="mt-5 flex flex-wrap items-center gap-3 border-t border-line pt-5">
+      <div className="mt-5 flex flex-wrap items-center gap-3 border-t border-line pt-4">
         <label htmlFor="question-time" className="field-label mb-0">
           Tiempo
         </label>
@@ -110,20 +103,9 @@ export function QuestionForm({
             </option>
           ))}
         </select>
-
-        <div className="ml-auto flex gap-2">
-          <button type="button" onClick={onCancel} className="btn-ghost">
-            Cancelar
-          </button>
-          <button type="button" onClick={onSave} disabled={saving} className="btn-primary">
-            {saving ? (
-              <Loader2 size={16} className="animate-spin" aria-hidden />
-            ) : (
-              <Check size={16} aria-hidden />
-            )}
-            Guardar
-          </button>
-        </div>
+        <p className="text-xs text-muted">
+          Marca con ✓ la opción correcta.
+        </p>
       </div>
 
       {error ? (

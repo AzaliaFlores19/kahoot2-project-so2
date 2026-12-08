@@ -20,8 +20,8 @@ export async function listQuestions(quizId: string): Promise<Question[]> {
 export async function saveQuestion(
   quizId: string,
   draft: DraftQuestion
-): Promise<void> {
-  await api.post<Question>(`/api/quizzes/${quizId}/questions`, {
+): Promise<Question> {
+  return api.post<Question>(`/api/quizzes/${quizId}/questions`, {
     id: draft.id,
     prompt: draft.prompt.trim(),
     options: draft.options.map((option) => option.trim()),

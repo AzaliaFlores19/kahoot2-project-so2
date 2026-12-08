@@ -16,7 +16,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Spinner } from "@/components/ui/spinner";
 import { useRoomSocket } from "@/lib/hooks/use-room-socket";
 import { listAnswers } from "@/lib/api/answers";
-import { listPlayers } from "@/lib/api/players";
+import { listPlayers, removePlayer } from "@/lib/api/players";
 import { listQuestions } from "@/lib/api/questions";
 import { getQuiz } from "@/lib/api/quizzes";
 import {
@@ -43,6 +43,7 @@ export default function HostRoomView() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [starting, setStarting] = useState(false);
+  const [removingPlayerId, setRemovingPlayerId] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [confirmEnd, setConfirmEnd] = useState(false);
   const [ending, setEnding] = useState(false);
@@ -142,6 +143,21 @@ export default function HostRoomView() {
       setActionError("No se pudo iniciar la partida.");
     } finally {
       setStarting(false);
+    }
+  };
+
+  const handleRemovePlayer = async (player: Player) => {
+    if (!room || removingPlayerId) return;
+
+    setRemovingPlayerId(player.id);
+    setActionError(null);
+    try {
+      await removePlayer(room.id, player.id);
+      refreshNow();
+    } catch {
+      setActionError("No se pudo quitar al jugador.");
+    } finally {
+      setRemovingPlayerId(null);
     }
   };
 
@@ -322,7 +338,9 @@ export default function HostRoomView() {
             code={room.code}
             players={players}
             starting={starting}
+            removingId={removingPlayerId}
             onStart={handleStart}
+            onRemovePlayer={handleRemovePlayer}
           />
         ) : currentQuestion ? (
           <HostQuestion

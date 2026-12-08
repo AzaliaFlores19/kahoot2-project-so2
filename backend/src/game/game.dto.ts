@@ -3,6 +3,7 @@ import {
   IsBoolean,
   IsInt,
   IsNotEmpty,
+  IsOptional,
   IsString,
   IsUUID,
   Matches,
@@ -26,6 +27,28 @@ export class JoinRoomDto {
   @IsNotEmpty()
   @Matches(/^(?:[0-9]|1[0-5])$/, { message: 'Avatar inválido.' })
   avatar!: string;
+
+  /** Token de una sesión anterior; permite reconectar sin perder el puntaje. */
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  token?: string;
+}
+
+/**
+ * El seudónimo puede venir en el cuerpo o en la query. El cuerpo se usa desde
+ * la UI; la query la usa `navigator.sendBeacon` al cerrar la pestaña.
+ */
+export class LeaveRoomDto {
+  @IsOptional()
+  @IsString()
+  @MaxLength(24)
+  nickname?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  token?: string;
 }
 
 export class SubmitAnswerDto {
