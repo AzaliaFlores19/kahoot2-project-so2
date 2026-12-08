@@ -135,7 +135,7 @@ export function HostLobby({
             </p>
           </div>
         ) : (
-          <ul className="mt-4 grid max-h-64 gap-2 overflow-y-auto pr-1 sm:grid-cols-2 lg:grid-cols-3">
+          <ul className="mt-4 grid max-h-96 gap-2 overflow-y-auto pr-1 sm:max-h-64 sm:grid-cols-2 lg:grid-cols-3">
             {players.map((player, index) => (
               <li
                 key={player.id}
@@ -150,7 +150,7 @@ export function HostLobby({
         )}
       </section>
 
-      <div className="sticky bottom-4 z-20 mt-6 flex flex-col gap-3 rounded-xl border border-line bg-surface/95 p-3 shadow-sm backdrop-blur sm:flex-row sm:items-center sm:justify-between">
+      <div className="mt-6 flex flex-col gap-3 rounded-xl border border-line bg-surface p-3 sm:flex-row sm:items-center sm:justify-between">
         <p className="px-1 text-xs text-muted" aria-live="polite">
           {players.length === 0
             ? "Esperando al primer jugador…"

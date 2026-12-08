@@ -251,7 +251,16 @@ export default function QuizEditorView() {
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <span className="eyebrow">Preguntas</span>
             <span className="font-mono text-xs tabular-nums text-muted">
-              {questions.length} guardadas · mínimo {MIN_QUESTIONS}
+              {questions.length} guardadas
+            </span>
+            <span
+              className={`font-mono text-[10px] uppercase tracking-[0.14em] ${
+                canOpenRoom ? "text-accent" : "text-muted"
+              }`}
+            >
+              {canOpenRoom
+                ? "Listo para jugar"
+                : `Faltan ${MIN_QUESTIONS - questions.length} para abrir`}
             </span>
             {showSaved ? (
               <span
@@ -262,15 +271,33 @@ export default function QuizEditorView() {
               </span>
             ) : null}
           </div>
-          <button
-            type="button"
-            onClick={startNew}
-            className="btn-primary h-9 shrink-0 px-3"
-          >
-            <Plus size={16} aria-hidden />
-            <span className="hidden sm:inline">Añadir pregunta</span>
-            <span className="sm:hidden">Añadir</span>
-          </button>
+          <div className="flex shrink-0 items-center gap-2">
+            <Link
+              href={`/docente/sala/${quiz.id}`}
+              aria-disabled={!canOpenRoom}
+              aria-label="Abrir sala en vivo"
+              title={
+                canOpenRoom
+                  ? "Abrir sala en vivo"
+                  : `Faltan ${MIN_QUESTIONS - questions.length} preguntas`
+              }
+              className={`btn-outline h-9 w-9 px-0 sm:w-auto sm:px-3 ${
+                canOpenRoom ? "" : "pointer-events-none opacity-45"
+              }`}
+            >
+              <Play size={15} aria-hidden />
+              <span className="hidden sm:inline">Abrir sala</span>
+            </Link>
+            <button
+              type="button"
+              onClick={startNew}
+              className="btn-primary h-9 px-3"
+            >
+              <Plus size={16} aria-hidden />
+              <span className="hidden sm:inline">Añadir pregunta</span>
+              <span className="sm:hidden">Añadir</span>
+            </button>
+          </div>
         </div>
 
         {questions.length === 0 ? (
@@ -298,20 +325,6 @@ export default function QuizEditorView() {
           </div>
         )}
 
-        <div className="sticky bottom-4 mt-10 flex flex-col gap-3 rounded-xl border border-line bg-surface p-3 sm:flex-row sm:items-center sm:justify-between">
-          <p className="px-1 font-mono text-[10px] uppercase tracking-[0.14em] text-muted">
-            {canOpenRoom
-              ? "Listo para jugar"
-              : `Faltan ${MIN_QUESTIONS - questions.length} preguntas`}
-          </p>
-          <Link
-            href={`/docente/sala/${quiz.id}`}
-            aria-disabled={!canOpenRoom}
-            className={`btn-primary h-10 ${canOpenRoom ? "" : "pointer-events-none opacity-45"}`}
-          >
-            <Play size={15} aria-hidden /> Abrir sala en vivo
-          </Link>
-        </div>
       </main>
 
       <Modal
