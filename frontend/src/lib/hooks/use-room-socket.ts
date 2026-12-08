@@ -6,11 +6,18 @@ import { getSocket } from "@/lib/api/socket";
 /**
  * Une el navegador a la sala y avisa cuando el servidor publica un cambio.
  * El sondeo periódico se mantiene como respaldo si el socket se cae.
+ *
+ * En el estudiante se envía el seudónimo para que el servidor pueda detectar
+ * cuándo se cierra su última pestaña en la sala de espera.
  */
 export function useRoomSocket(
   code: string | null | undefined,
-  onUpdate: () => void
+  onUpdate: () => void,
+  identity?: { nickname?: string; role?: "student" | "host" }
 ): void {
+  const nickname = identity?.nickname?.trim() ?? "";
+  const role = identity?.role ?? "host";
+
   useEffect(() => {
     if (!code) return;
 
@@ -18,7 +25,7 @@ export function useRoomSocket(
     const room = code.trim().toUpperCase();
 
     const join = () => {
-      socket.emit("session:join", { code: room });
+      socket.emit("session:join", { code: room, nickname, role });
     };
 
     const handleUpdate = (payload: { code?: string }) => {
@@ -33,5 +40,5 @@ export function useRoomSocket(
       socket.off("connect", join);
       socket.off("room:update", handleUpdate);
     };
-  }, [code, onUpdate]);
+  }, [code, onUpdate, nickname, role]);
 }

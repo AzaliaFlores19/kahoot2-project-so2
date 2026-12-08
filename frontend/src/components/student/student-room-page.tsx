@@ -10,9 +10,11 @@ import { JoinForm, type JoinValues } from "@/components/student/join-form";
 import { PlayView } from "@/components/student/play-view";
 import { StudentLobby } from "@/components/student/student-lobby";
 import { StudentResults } from "@/components/student/student-results";
-import { joinRoom } from "@/lib/api/players";
+import { joinRoom, leaveRoom } from "@/lib/api/players";
 import { getRoomByCode, getRoomById } from "@/lib/api/rooms";
+import { getSocket } from "@/lib/api/socket";
 import { useRoomSocket } from "@/lib/hooks/use-room-socket";
+import { readPlayerSession, savePlayerSession } from "@/lib/player-session";
 import type { Room } from "@/lib/api/types";
 
 export function StudentRoomPage() {
@@ -22,10 +24,12 @@ export function StudentRoomPage() {
   const [room, setRoom] = useState<Room | null>(null);
   const [nickname, setNickname] = useState("");
   const [avatar, setAvatar] = useState("0");
+  const [playerToken, setPlayerToken] = useState("");
   const [joining, setJoining] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const roomId = room?.id ?? null;
+  const roomCode = room?.code ?? null;
 
   const refreshRoom = useCallback(async () => {
     if (!roomId) return;
@@ -37,7 +41,35 @@ export function StudentRoomPage() {
     }
   }, [roomId]);
 
-  useRoomSocket(room?.code, refreshRoom);
+  useRoomSocket(roomCode, refreshRoom, { nickname, role: "student" });
+
+  // Si el socket se reconecta (corte de red, pestaña en segundo plano...),
+  // vuelve a registrar al jugador por si la limpieza de presencia lo borró.
+  useEffect(() => {
+    if (!roomCode || !nickname || !playerToken) return;
+
+    const socket = getSocket();
+    const rejoin = async () => {
+      try {
+        const response = await joinRoom(roomCode, nickname, avatar, playerToken);
+        if (!response.ok) return;
+
+        setPlayerToken(response.token);
+        savePlayerSession(roomCode, {
+          nickname,
+          avatar,
+          token: response.token,
+        });
+      } catch {
+        // El siguiente ciclo de sondeo o una nueva entrada lo reintenta.
+      }
+    };
+
+    socket.on("connect", rejoin);
+    return () => {
+      socket.off("connect", rejoin);
+    };
+  }, [roomCode, nickname, avatar, playerToken]);
 
   useEffect(() => {
     if (!roomId) return;
@@ -71,7 +103,17 @@ export function StudentRoomPage() {
     setError(null);
 
     try {
-      const response = await joinRoom(values.code, values.nickname, values.avatar);
+      const trimmedNickname = values.nickname.trim();
+      const stored = readPlayerSession(values.code);
+      const token =
+        stored && stored.nickname === trimmedNickname ? stored.token : undefined;
+
+      const response = await joinRoom(
+        values.code,
+        trimmedNickname,
+        values.avatar,
+        token
+      );
       if (!response.ok) {
         setError(response.error);
         return;
@@ -79,12 +121,31 @@ export function StudentRoomPage() {
 
       setNickname(response.nickname);
       setAvatar(values.avatar);
+      setPlayerToken(response.token);
       setRoom(response.room);
+      savePlayerSession(response.room.code, {
+        nickname: response.nickname,
+        avatar: values.avatar,
+        token: response.token,
+      });
     } catch {
       setError("No se pudo unir. Intenta de nuevo.");
     } finally {
       setJoining(false);
     }
+  };
+
+  const handleExit = async () => {
+    if (room) {
+      try {
+        await leaveRoom(room.code, nickname, playerToken || undefined);
+      } catch {
+        // Aunque falle el aviso, el estudiante puede salir.
+      }
+    }
+    // Recarga completa para cerrar también el socket de la sala.
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+    window.location.assign("/");
   };
 
   if (!room) {
@@ -137,7 +198,7 @@ export function StudentRoomPage() {
         nickname={nickname}
         avatar={avatar}
         code={room.code}
-        onExit={() => window.location.assign("/")}
+        onExit={() => void handleExit()}
       />
     );
   }

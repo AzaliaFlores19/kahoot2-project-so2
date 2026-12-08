@@ -1,3 +1,4 @@
+import { createHmac, timingSafeEqual } from 'node:crypto';
 import jwt from 'jsonwebtoken';
 import type { Role } from '@prisma/client';
 
@@ -19,6 +20,30 @@ function sessionSecret(): string {
   }
 
   return 'dev-secret-cambiar-en-produccion';
+}
+
+/**
+ * Token del jugador anónimo. No se guarda en la base: se deriva del id con el
+ * secreto de sesión. Sirve para distinguir una reconexión legítima de otro
+ * estudiante que escribe el mismo seudónimo.
+ */
+export function createPlayerToken(playerId: string): string {
+  return createHmac('sha256', sessionSecret())
+    .update(`hootka-player:${playerId}`)
+    .digest('base64url');
+}
+
+export function verifyPlayerToken(
+  playerId: string,
+  token: string | null | undefined,
+): boolean {
+  if (!token) return false;
+
+  const expected = Buffer.from(createPlayerToken(playerId));
+  const received = Buffer.from(token);
+  if (expected.length !== received.length) return false;
+
+  return timingSafeEqual(expected, received);
 }
 
 export function createSessionToken(user: SessionUser): string {

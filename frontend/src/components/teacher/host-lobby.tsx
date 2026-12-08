@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Loader2, Play } from "lucide-react";
+import { Loader2, Play, X } from "lucide-react";
 import { Avatar } from "@/components/brand/avatar";
 import { RoomTicket } from "@/components/home/room-ticket";
 import type { Player } from "@/lib/api/types";
@@ -29,13 +29,17 @@ export function HostLobby({
   code,
   players,
   starting,
+  removingId,
   onStart,
+  onRemovePlayer,
 }: {
   quizTitle: string;
   code: string;
   players: Player[];
   starting: boolean;
+  removingId?: string | null;
   onStart: () => void;
+  onRemovePlayer: (player: Player) => void;
 }) {
   // El lobby solo se monta en el cliente, cuando la sala ya está cargada.
   const [joinLabel] = useState(() =>
@@ -73,9 +77,6 @@ export function HostLobby({
           <h1 className="mt-4 max-w-2xl font-display text-3xl font-semibold leading-[1.05] tracking-[-0.03em] sm:text-4xl md:text-5xl">
             {quizTitle}
           </h1>
-          <p className="mt-3 max-w-xl text-sm text-on-accent/85">
-            Comparte el código y espera a que se una tu clase.
-          </p>
 
           <div className="mt-8 grid items-end gap-5 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)]">
             <RoomTicket code={code} joinUrl={joinLabel} status="en vivo" />
@@ -143,7 +144,23 @@ export function HostLobby({
                 style={{ animationDelay: `${Math.min(index, 12) * 0.035}s` }}
               >
                 <Avatar avatarKey={player.avatar} size="sm" />
-                <span className="truncate text-sm font-medium">{player.nickname}</span>
+                <span className="min-w-0 flex-1 truncate text-sm font-medium">
+                  {player.nickname}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => onRemovePlayer(player)}
+                  disabled={removingId === player.id}
+                  className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted transition-colors hover:bg-rose-500/10 hover:text-rose-600 disabled:opacity-40 dark:hover:text-rose-400"
+                  aria-label={`Quitar a ${player.nickname}`}
+                  title={`Quitar a ${player.nickname}`}
+                >
+                  {removingId === player.id ? (
+                    <Loader2 size={13} className="animate-spin" aria-hidden />
+                  ) : (
+                    <X size={13} aria-hidden />
+                  )}
+                </button>
               </li>
             ))}
           </ul>

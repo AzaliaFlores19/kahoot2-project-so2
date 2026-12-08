@@ -1,5 +1,13 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { Prisma, type Room } from '@prisma/client';
+import {
+  createPlayerToken,
+  verifyPlayerToken,
+} from '../auth/session.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { JoinRoomDto, SubmitAnswerDto } from './game.dto.js';
 
@@ -7,7 +15,7 @@ const ROOM_NOT_FOUND = 'No encontramos esa sala.';
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
 export type JoinRoomResult =
-  | { ok: true; room: Room; nickname: string }
+  | { ok: true; room: Room; nickname: string; token: string }
   | { ok: false; error: string };
 
 export type SubmitAnswerResult =
@@ -187,6 +195,53 @@ export class GameService {
     });
   }
 
+  /**
+   * Salida explícita de un estudiante. Solo se elimina en la sala de espera:
+   * durante la partida se conservan su puntaje y sus respuestas.
+   */
+  async leaveRoom(rawCode: string, rawNickname: string, token?: string) {
+    const nickname = rawNickname.trim();
+    if (!nickname) return { ok: false as const, error: 'Jugador inválido.' };
+
+    const room = await this.getRoomByCode(rawCode);
+    if (!room) {
+      return { ok: false as const, error: 'No encontramos esa sala.' };
+    }
+
+    if (room.status !== 'lobby') return { ok: true as const };
+
+    const player = await this.prisma.player.findUnique({
+      where: { room_id_nickname: { room_id: room.id, nickname } },
+    });
+    if (!player) return { ok: true as const };
+    if (!verifyPlayerToken(player.id, token)) {
+      return { ok: false as const, error: 'Sesión de jugador no válida.' };
+    }
+
+    await this.prisma.player.delete({ where: { id: player.id } });
+    return { ok: true as const };
+  }
+
+  /** El docente quita un jugador de la sala de espera. */
+  async removePlayer(roomId: string, playerId: string, hostId: number) {
+    const room = await this.getOwnedRoom(roomId, hostId);
+
+    if (room.status !== 'lobby') {
+      throw new BadRequestException(
+        'Solo puedes quitar jugadores en la sala de espera.',
+      );
+    }
+
+    const { count } = await this.prisma.player.deleteMany({
+      where: { id: playerId, room_id: roomId },
+    });
+    if (count === 0) {
+      throw new NotFoundException('No encontramos ese jugador.');
+    }
+
+    return { ok: true as const, code: room.code };
+  }
+
   /** Une a un estudiante a una sala abierta, reutilizando el seudónimo si existe. */
   async joinRoom(rawCode: string, dto: JoinRoomDto): Promise<JoinRoomResult> {
     const code = rawCode.trim().toUpperCase();
@@ -208,26 +263,48 @@ export class GameService {
       where: { room_id_nickname: { room_id: room.id, nickname } },
     });
 
-    if (!existing) {
-      try {
-        await this.prisma.player.create({
-          data: { room_id: room.id, nickname, avatar: dto.avatar },
-        });
-      } catch (error) {
-        if (
-          error instanceof Prisma.PrismaClientKnownRequestError &&
-          error.code === 'P2002'
-        ) {
-          return {
-            ok: false,
-            error: 'Ese seudónimo ya está en uso en esta sala.',
-          };
-        }
-        return { ok: false, error: 'No se pudo unir. Intenta de nuevo.' };
+    if (existing) {
+      // Solo la misma sesión puede recuperar un jugador existente.
+      if (!verifyPlayerToken(existing.id, dto.token)) {
+        return {
+          ok: false,
+          error: 'Ese seudónimo ya está en uso en esta sala.',
+        };
       }
+
+      if (existing.avatar !== dto.avatar) {
+        await this.prisma.player.update({
+          where: { id: existing.id },
+          data: { avatar: dto.avatar },
+        });
+      }
+
+      return { ok: true, room, nickname, token: dto.token! };
     }
 
-    return { ok: true, room, nickname };
+    try {
+      const player = await this.prisma.player.create({
+        data: { room_id: room.id, nickname, avatar: dto.avatar },
+      });
+
+      return {
+        ok: true,
+        room,
+        nickname,
+        token: createPlayerToken(player.id),
+      };
+    } catch (error) {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2002'
+      ) {
+        return {
+          ok: false,
+          error: 'Ese seudónimo ya está en uso en esta sala.',
+        };
+      }
+      return { ok: false, error: 'No se pudo unir. Intenta de nuevo.' };
+    }
   }
 
   async listAnswers(roomId: string, hostId: number) {

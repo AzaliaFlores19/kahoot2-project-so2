@@ -1,17 +1,25 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   Param,
   Post,
+  Query,
   UseGuards,
 } from '@nestjs/common';
 import { AuthGuard } from '../auth/auth.guard.js';
 import { CurrentUser } from '../auth/current-user.decorator.js';
 import type { SessionUser } from '../auth/session.js';
 import { QuizGateway } from '../quiz/quiz.gateway.js';
-import { EnsureRoomDto, JoinRoomDto, LeaderboardDto, SubmitAnswerDto } from './game.dto.js';
+import {
+  EnsureRoomDto,
+  JoinRoomDto,
+  LeaderboardDto,
+  LeaveRoomDto,
+  SubmitAnswerDto,
+} from './game.dto.js';
 import { GameService } from './game.service.js';
 
 @Controller('rooms')
@@ -36,6 +44,23 @@ export class GameController {
   async join(@Param('code') code: string, @Body() dto: JoinRoomDto) {
     const result = await this.game.joinRoom(code, dto);
     if (result.ok) this.gateway.notifyRoom(result.room.code);
+    return result;
+  }
+
+  @Post(':code/leave')
+  @HttpCode(200)
+  async leave(
+    @Param('code') code: string,
+    @Body() dto: LeaveRoomDto,
+    @Query('nickname') queryNickname?: string,
+    @Query('token') queryToken?: string,
+  ) {
+    const result = await this.game.leaveRoom(
+      code,
+      dto?.nickname ?? queryNickname ?? '',
+      dto?.token ?? queryToken,
+    );
+    if (result.ok) this.gateway.notifyRoom(code.trim().toUpperCase());
     return result;
   }
 
@@ -74,6 +99,19 @@ export class GameController {
   @Get(':code/players/:nickname/answers')
   playerAnswers(@Param('code') code: string, @Param('nickname') nickname: string) {
     return this.game.getPlayerAnswers(code, nickname);
+  }
+
+  @Delete(':roomId/players/:playerId')
+  @UseGuards(AuthGuard)
+  @HttpCode(200)
+  async removePlayer(
+    @CurrentUser() user: SessionUser,
+    @Param('roomId') roomId: string,
+    @Param('playerId') playerId: string,
+  ) {
+    const result = await this.game.removePlayer(roomId, playerId, user.id);
+    this.gateway.notifyRoom(result.code);
+    return { ok: true };
   }
 
   @Get(':roomId/answers')
