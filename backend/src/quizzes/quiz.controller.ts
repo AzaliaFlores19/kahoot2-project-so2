@@ -5,13 +5,18 @@ import {
   Get,
   HttpCode,
   Param,
+  Patch,
   Post,
   UseGuards,
 } from '@nestjs/common';
 import { AuthGuard } from '../auth/auth.guard.js';
 import { CurrentUser } from '../auth/current-user.decorator.js';
 import type { SessionUser } from '../auth/session.js';
-import { CreateQuizDto, SaveQuestionDto } from './quiz.dto.js';
+import {
+  CreateQuizDto,
+  SaveQuestionDto,
+  UpdateQuizDto,
+} from './quiz.dto.js';
 import { QuizService } from './quiz.service.js';
 
 @Controller('quizzes')
@@ -32,6 +37,15 @@ export class QuizController {
   @Get(':quizId')
   get(@CurrentUser() user: SessionUser, @Param('quizId') quizId: string) {
     return this.quizzes.getQuiz(quizId, user.id);
+  }
+
+  @Patch(':quizId')
+  update(
+    @CurrentUser() user: SessionUser,
+    @Param('quizId') quizId: string,
+    @Body() dto: UpdateQuizDto,
+  ) {
+    return this.quizzes.updateQuiz(quizId, user.id, dto);
   }
 
   @Delete(':quizId')

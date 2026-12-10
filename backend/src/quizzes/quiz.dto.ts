@@ -8,6 +8,7 @@ import {
   IsString,
   IsUUID,
   Max,
+  MaxLength,
   Min,
   MinLength,
 } from 'class-validator';
@@ -15,6 +16,14 @@ import {
 export class CreateQuizDto {
   @IsString()
   @MinLength(1, { message: 'Escribe un título para el cuestionario.' })
+  @MaxLength(120, { message: 'El título es demasiado largo.' })
+  title!: string;
+}
+
+export class UpdateQuizDto {
+  @IsString()
+  @MinLength(1, { message: 'Escribe un título para el cuestionario.' })
+  @MaxLength(120, { message: 'El título es demasiado largo.' })
   title!: string;
 }
 

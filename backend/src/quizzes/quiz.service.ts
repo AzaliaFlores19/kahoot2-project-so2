@@ -4,7 +4,11 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
-import type { CreateQuizDto, SaveQuestionDto } from './quiz.dto.js';
+import type {
+  CreateQuizDto,
+  SaveQuestionDto,
+  UpdateQuizDto,
+} from './quiz.dto.js';
 
 const QUIZ_NOT_FOUND = 'No encontramos ese cuestionario o no pertenece a tu cuenta.';
 
@@ -35,12 +39,31 @@ export class QuizService {
   }
 
   async createQuiz(hostId: number, dto: CreateQuizDto) {
+    const title = dto.title.trim();
+    if (!title) {
+      throw new BadRequestException('Escribe un título para el cuestionario.');
+    }
+
     return this.prisma.quiz.create({
       data: {
         host_id: hostId,
-        title: dto.title.trim(),
+        title,
         description: null,
       },
+    });
+  }
+
+  async updateQuiz(quizId: string, hostId: number, dto: UpdateQuizDto) {
+    await this.getQuiz(quizId, hostId);
+
+    const title = dto.title.trim();
+    if (!title) {
+      throw new BadRequestException('Escribe un título para el cuestionario.');
+    }
+
+    return this.prisma.quiz.update({
+      where: { id: quizId },
+      data: { title },
     });
   }
 

@@ -13,6 +13,7 @@ import type { JoinRoomDto, SubmitAnswerDto } from './game.dto.js';
 
 const ROOM_NOT_FOUND = 'No encontramos esa sala.';
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const MIN_QUESTIONS = 10;
 
 export type JoinRoomResult =
   | { ok: true; room: Room; nickname: string; token: string }
@@ -84,11 +85,16 @@ export class GameService {
   async ensureRoom(quizId: string, hostId: number) {
     const quiz = await this.prisma.quiz.findFirst({
       where: { id: quizId, host_id: hostId },
-      select: { id: true },
+      select: { id: true, _count: { select: { questions: true } } },
     });
     if (!quiz) {
       throw new NotFoundException(
         'No encontramos ese cuestionario o no pertenece a tu cuenta.',
+      );
+    }
+    if (quiz._count.questions < MIN_QUESTIONS) {
+      throw new BadRequestException(
+        `El cuestionario necesita al menos ${MIN_QUESTIONS} preguntas para abrir la sala.`,
       );
     }
 
@@ -118,7 +124,16 @@ export class GameService {
   }
 
   async startRoom(roomId: string, hostId: number) {
-    await this.getOwnedRoom(roomId, hostId);
+    const room = await this.getOwnedRoom(roomId, hostId);
+
+    const questionCount = await this.prisma.question.count({
+      where: { quiz_id: room.quiz_id },
+    });
+    if (questionCount < MIN_QUESTIONS) {
+      throw new BadRequestException(
+        `El cuestionario necesita al menos ${MIN_QUESTIONS} preguntas para iniciar la partida.`,
+      );
+    }
 
     return this.prisma.room.update({
       where: { id: roomId },

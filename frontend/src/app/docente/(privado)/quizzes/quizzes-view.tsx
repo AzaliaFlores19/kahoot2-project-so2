@@ -3,7 +3,14 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { ArrowLeft, BookOpenCheck, LogOut, Plus } from "lucide-react";
+import {
+  ArrowLeft,
+  BookOpenCheck,
+  ChevronLeft,
+  ChevronRight,
+  LogOut,
+  Plus,
+} from "lucide-react";
 import { LogoLink } from "@/components/brand/logo";
 import { AppHeader } from "@/components/layout/app-header";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
@@ -22,6 +29,7 @@ import {
 import { useSession } from "@/lib/hooks/use-session";
 
 const LOAD_ERROR = "No se pudieron cargar tus cuestionarios. Intenta de nuevo.";
+const PAGE_SIZE = 6;
 
 export default function QuizzesView() {
   const router = useRouter();
@@ -32,6 +40,7 @@ export default function QuizzesView() {
   const [showCreate, setShowCreate] = useState(false);
   const [quizToDelete, setQuizToDelete] = useState<QuizWithCount | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [page, setPage] = useState(1);
 
   useEffect(() => {
     let cancelled = false;
@@ -97,6 +106,14 @@ export default function QuizzesView() {
     // Refresca el contexto ya en la página pública, sin guard de sesión.
     void refresh();
   };
+
+  const pageCount = quizzes
+    ? Math.max(1, Math.ceil(quizzes.length / PAGE_SIZE))
+    : 1;
+  const currentPage = Math.min(page, pageCount);
+  const visibleQuizzes = quizzes
+    ? quizzes.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE)
+    : [];
 
   return (
     <div className="min-h-screen">
@@ -196,11 +213,39 @@ export default function QuizzesView() {
               }
             />
           ) : (
-            <div className="space-y-3">
-              {quizzes.map((quiz) => (
-                <QuizCard key={quiz.id} quiz={quiz} onDelete={setQuizToDelete} />
-              ))}
-            </div>
+            <>
+              <div className="space-y-3">
+                {visibleQuizzes.map((quiz) => (
+                  <QuizCard key={quiz.id} quiz={quiz} onDelete={setQuizToDelete} />
+                ))}
+              </div>
+
+              {quizzes.length > PAGE_SIZE ? (
+                <div className="mt-4 flex flex-col gap-3 rounded-xl border border-line bg-surface px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+                  <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-muted">
+                    Página {currentPage} de {pageCount} · {quizzes.length} cuestionarios
+                  </p>
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setPage(Math.max(1, currentPage - 1))}
+                      disabled={currentPage <= 1}
+                      className="btn-outline h-9 px-3"
+                    >
+                      <ChevronLeft size={15} aria-hidden /> Anterior
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPage(Math.min(pageCount, currentPage + 1))}
+                      disabled={currentPage >= pageCount}
+                      className="btn-outline h-9 px-3"
+                    >
+                      Siguiente <ChevronRight size={15} aria-hidden />
+                    </button>
+                  </div>
+                </div>
+              ) : null}
+            </>
           )}
         </div>
       </main>

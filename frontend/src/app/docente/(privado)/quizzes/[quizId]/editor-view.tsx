@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
-import { ArrowLeft, Check, Loader2, Plus, Play } from "lucide-react";
+import { ArrowLeft, Check, Loader2, Pencil, Plus, Play } from "lucide-react";
 import { LogoLink } from "@/components/brand/logo";
 import { AppHeader } from "@/components/layout/app-header";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
@@ -20,7 +20,7 @@ import {
   saveQuestion,
   type DraftQuestion,
 } from "@/lib/api/questions";
-import { getQuiz } from "@/lib/api/quizzes";
+import { getQuiz, updateQuiz } from "@/lib/api/quizzes";
 import type { Question, Quiz } from "@/lib/api/types";
 import { parseOptions } from "@/lib/api/utils";
 
@@ -48,6 +48,10 @@ export default function QuizEditorView() {
   const [highlightedId, setHighlightedId] = useState<string | null>(null);
   const [questionToDelete, setQuestionToDelete] = useState<Question | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [showTitleModal, setShowTitleModal] = useState(false);
+  const [titleDraft, setTitleDraft] = useState("");
+  const [titleSaving, setTitleSaving] = useState(false);
+  const [titleError, setTitleError] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -166,6 +170,40 @@ export default function QuizEditorView() {
     }
   };
 
+  const startEditTitle = () => {
+    if (!quiz) return;
+    setTitleDraft(quiz.title);
+    setTitleError(null);
+    setShowTitleModal(true);
+  };
+
+  const handleSaveTitle = async () => {
+    if (!quiz || titleSaving) return;
+
+    const title = titleDraft.trim();
+    if (!title) {
+      setTitleError("Escribe un nombre para el cuestionario.");
+      return;
+    }
+
+    setTitleSaving(true);
+    setTitleError(null);
+    try {
+      const updated = await updateQuiz(quiz.id, title);
+      setQuiz(updated);
+      setShowTitleModal(false);
+      setShowSaved(true);
+    } catch (error) {
+      setTitleError(
+        error instanceof Error
+          ? error.message
+          : "No se pudo actualizar el nombre."
+      );
+    } finally {
+      setTitleSaving(false);
+    }
+  };
+
   const handleDelete = async () => {
     if (!questionToDelete) return;
 
@@ -235,16 +273,27 @@ export default function QuizEditorView() {
       {header}
 
       <main className="mx-auto max-w-5xl px-5 pb-16 pt-10 sm:px-6">
-        <div className="animate-rise rounded-xl border border-accent/15 bg-accent-soft/60 p-6">
-          <p className="eyebrow text-accent">Cuestionario</p>
-          <h1 className="mt-2 font-display text-3xl font-semibold tracking-[-0.03em]">
-            {quiz.title}
-          </h1>
-          <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1">
-            <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-ink-soft">
-              {questions.length} preguntas · mínimo {MIN_QUESTIONS}
-            </span>
+        <div className="animate-rise flex items-start justify-between gap-4 rounded-xl border border-accent/15 bg-accent-soft/60 p-6">
+          <div className="min-w-0">
+            <p className="eyebrow text-accent">Cuestionario</p>
+            <h1 className="mt-2 font-display text-3xl font-semibold tracking-[-0.03em]">
+              {quiz.title}
+            </h1>
+            <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1">
+              <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-ink-soft">
+                {questions.length} preguntas · mínimo {MIN_QUESTIONS}
+              </span>
+            </div>
           </div>
+          <button
+            type="button"
+            onClick={startEditTitle}
+            className="btn-ghost h-9 w-9 shrink-0 p-0"
+            aria-label="Editar nombre del cuestionario"
+            title="Editar nombre del cuestionario"
+          >
+            <Pencil size={16} aria-hidden />
+          </button>
         </div>
 
         <div className="sticky top-[4.25rem] z-20 mt-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-surface/95 px-4 py-3 shadow-sm backdrop-blur">
@@ -276,6 +325,10 @@ export default function QuizEditorView() {
               href={`/docente/sala/${quiz.id}`}
               aria-disabled={!canOpenRoom}
               aria-label="Abrir sala en vivo"
+              tabIndex={canOpenRoom ? undefined : -1}
+              onClick={(event) => {
+                if (!canOpenRoom) event.preventDefault();
+              }}
               title={
                 canOpenRoom
                   ? "Abrir sala en vivo"
@@ -398,6 +451,68 @@ export default function QuizEditorView() {
               }}
             />
           </>
+        ) : null}
+      </Modal>
+
+      <Modal
+        open={showTitleModal}
+        onClose={() => {
+          if (!titleSaving) setShowTitleModal(false);
+        }}
+        title="Editar nombre del cuestionario"
+        footer={
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                if (!titleSaving) setShowTitleModal(false);
+              }}
+              disabled={titleSaving}
+              className="btn-outline flex-1"
+            >
+              Cancelar
+            </button>
+            <button
+              type="button"
+              onClick={() => void handleSaveTitle()}
+              disabled={titleSaving}
+              className="btn-primary flex-1"
+            >
+              {titleSaving ? (
+                <Loader2 size={16} className="animate-spin" aria-hidden />
+              ) : (
+                <Check size={16} aria-hidden />
+              )}
+              Guardar
+            </button>
+          </div>
+        }
+      >
+        <label htmlFor="quiz-title-edit" className="field-label">
+          Nombre
+        </label>
+        <input
+          id="quiz-title-edit"
+          data-autofocus
+          value={titleDraft}
+          onChange={(event) => {
+            setTitleDraft(event.target.value);
+            if (titleError) setTitleError(null);
+          }}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") void handleSaveTitle();
+          }}
+          maxLength={120}
+          placeholder="Ej. Repaso de historia"
+          className="input"
+        />
+        {titleError ? (
+          <p
+            role="alert"
+            className="mt-3 rounded-lg border border-rose-500/20 bg-rose-500/10 px-3 py-2 text-sm text-rose-600 dark:text-rose-400"
+          >
+            {titleError}
+          </p>
         ) : null}
       </Modal>
 

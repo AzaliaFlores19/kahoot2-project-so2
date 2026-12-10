@@ -82,6 +82,7 @@ export function CreateQuizModal({
           if (event.key === "Enter") void submit();
         }}
         placeholder="Ej. Repaso de historia"
+        maxLength={120}
         className="input"
       />
       {error ? (

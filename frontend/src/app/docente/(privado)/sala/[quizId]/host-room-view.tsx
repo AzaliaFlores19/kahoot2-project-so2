@@ -14,6 +14,7 @@ import { Podium } from "@/components/game/podium";
 import { ConfirmModal } from "@/components/ui/confirm-modal";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Spinner } from "@/components/ui/spinner";
+import { MIN_QUESTIONS } from "@/lib/api/constants";
 import { useRoomSocket } from "@/lib/hooks/use-room-socket";
 import { listAnswers } from "@/lib/api/answers";
 import { listPlayers, removePlayer } from "@/lib/api/players";
@@ -41,6 +42,7 @@ export default function HostRoomView() {
   const [players, setPlayers] = useState<Player[]>([]);
   const [answers, setAnswers] = useState<Answer[]>([]);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [blocked, setBlocked] = useState<{ count: number } | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [starting, setStarting] = useState(false);
   const [removingPlayerId, setRemovingPlayerId] = useState<string | null>(null);
@@ -99,6 +101,11 @@ export default function HostRoomView() {
         setQuiz(loadedQuiz);
         setQuestions(loadedQuestions);
 
+        if (loadedQuestions.length < MIN_QUESTIONS) {
+          setBlocked({ count: loadedQuestions.length });
+          return;
+        }
+
         const targetRoom = await ensureRoom(quizId);
         if (cancelled) return;
         if (!targetRoom) {
@@ -139,8 +146,12 @@ export default function HostRoomView() {
     try {
       const updated = await startRoom(room.id);
       if (updated) setRoom(updated);
-    } catch {
-      setActionError("No se pudo iniciar la partida.");
+    } catch (error) {
+      setActionError(
+        error instanceof Error
+          ? error.message
+          : "No se pudo iniciar la partida."
+      );
     } finally {
       setStarting(false);
     }
@@ -219,6 +230,29 @@ export default function HostRoomView() {
     }
     router.push("/docente");
   };
+
+  if (blocked) {
+    return (
+      <div className="min-h-screen">
+        <main className="mx-auto max-w-3xl px-5 py-16 sm:px-6">
+          <EmptyState
+            title="Faltan preguntas para abrir la sala"
+            description={`${
+              quiz?.title ? `"${quiz.title}"` : "Este cuestionario"
+            } tiene ${blocked.count} preguntas. Necesitas al menos ${MIN_QUESTIONS}.`}
+            action={
+              <Link
+                href={`/docente/quizzes/${quizId}`}
+                className="btn-primary h-9"
+              >
+                Añadir preguntas
+              </Link>
+            }
+          />
+        </main>
+      </div>
+    );
+  }
 
   if (loadError) {
     return (

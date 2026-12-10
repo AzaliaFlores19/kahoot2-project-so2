@@ -20,6 +20,10 @@ export async function createQuiz(title: string): Promise<Quiz> {
   return api.post<Quiz>("/api/quizzes", { title: title.trim() });
 }
 
+export async function updateQuiz(quizId: string, title: string): Promise<Quiz> {
+  return api.patch<Quiz>(`/api/quizzes/${quizId}`, { title: title.trim() });
+}
+
 export async function deleteQuiz(quizId: string): Promise<void> {
   await api.delete<void>(`/api/quizzes/${quizId}`);
 }
