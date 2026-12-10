@@ -5,6 +5,7 @@ import {
   Get,
   HttpCode,
   Param,
+  ParseUUIDPipe,
   Patch,
   Post,
   UseGuards,
@@ -35,14 +36,14 @@ export class QuizController {
   }
 
   @Get(':quizId')
-  get(@CurrentUser() user: SessionUser, @Param('quizId') quizId: string) {
+  get(@CurrentUser() user: SessionUser, @Param('quizId', new ParseUUIDPipe()) quizId: string) {
     return this.quizzes.getQuiz(quizId, user.id);
   }
 
   @Patch(':quizId')
   update(
     @CurrentUser() user: SessionUser,
-    @Param('quizId') quizId: string,
+    @Param('quizId', new ParseUUIDPipe()) quizId: string,
     @Body() dto: UpdateQuizDto,
   ) {
     return this.quizzes.updateQuiz(quizId, user.id, dto);
@@ -52,20 +53,20 @@ export class QuizController {
   @HttpCode(204)
   async remove(
     @CurrentUser() user: SessionUser,
-    @Param('quizId') quizId: string,
+    @Param('quizId', new ParseUUIDPipe()) quizId: string,
   ): Promise<void> {
     await this.quizzes.deleteQuiz(quizId, user.id);
   }
 
   @Get(':quizId/questions')
-  questions(@CurrentUser() user: SessionUser, @Param('quizId') quizId: string) {
+  questions(@CurrentUser() user: SessionUser, @Param('quizId', new ParseUUIDPipe()) quizId: string) {
     return this.quizzes.listQuestions(quizId, user.id);
   }
 
   @Post(':quizId/questions')
   saveQuestion(
     @CurrentUser() user: SessionUser,
-    @Param('quizId') quizId: string,
+    @Param('quizId', new ParseUUIDPipe()) quizId: string,
     @Body() dto: SaveQuestionDto,
   ) {
     return this.quizzes.saveQuestion(quizId, user.id, dto);
@@ -75,8 +76,8 @@ export class QuizController {
   @HttpCode(204)
   async removeQuestion(
     @CurrentUser() user: SessionUser,
-    @Param('quizId') quizId: string,
-    @Param('questionId') questionId: string,
+    @Param('quizId', new ParseUUIDPipe()) quizId: string,
+    @Param('questionId', new ParseUUIDPipe()) questionId: string,
   ): Promise<void> {
     await this.quizzes.deleteQuestion(quizId, questionId, user.id);
   }

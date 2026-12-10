@@ -5,6 +5,7 @@ import {
   Get,
   HttpCode,
   Param,
+  ParseUUIDPipe,
   Post,
   Query,
   UseGuards,
@@ -82,17 +83,17 @@ export class GameController {
   }
 
   @Get(':roomId')
-  byId(@Param('roomId') roomId: string) {
+  byId(@Param('roomId', new ParseUUIDPipe()) roomId: string) {
     return this.game.getRoomById(roomId);
   }
 
   @Get(':roomId/players')
-  players(@Param('roomId') roomId: string) {
+  players(@Param('roomId', new ParseUUIDPipe()) roomId: string) {
     return this.game.listPlayers(roomId);
   }
 
   @Get(':roomId/players/:nickname')
-  player(@Param('roomId') roomId: string, @Param('nickname') nickname: string) {
+  player(@Param('roomId', new ParseUUIDPipe()) roomId: string, @Param('nickname') nickname: string) {
     return this.game.getPlayer(roomId, nickname);
   }
 
@@ -106,8 +107,8 @@ export class GameController {
   @HttpCode(200)
   async removePlayer(
     @CurrentUser() user: SessionUser,
-    @Param('roomId') roomId: string,
-    @Param('playerId') playerId: string,
+    @Param('roomId', new ParseUUIDPipe()) roomId: string,
+    @Param('playerId', new ParseUUIDPipe()) playerId: string,
   ) {
     const result = await this.game.removePlayer(roomId, playerId, user.id);
     this.gateway.notifyRoom(result.code);
@@ -116,14 +117,14 @@ export class GameController {
 
   @Get(':roomId/answers')
   @UseGuards(AuthGuard)
-  answers(@CurrentUser() user: SessionUser, @Param('roomId') roomId: string) {
+  answers(@CurrentUser() user: SessionUser, @Param('roomId', new ParseUUIDPipe()) roomId: string) {
     return this.game.listAnswers(roomId, user.id);
   }
 
   @Post(':roomId/start')
   @UseGuards(AuthGuard)
   @HttpCode(200)
-  async start(@CurrentUser() user: SessionUser, @Param('roomId') roomId: string) {
+  async start(@CurrentUser() user: SessionUser, @Param('roomId', new ParseUUIDPipe()) roomId: string) {
     const room = await this.game.startRoom(roomId, user.id);
     this.gateway.notifyRoom(room.code);
     return room;
@@ -132,7 +133,7 @@ export class GameController {
   @Post(':roomId/advance')
   @UseGuards(AuthGuard)
   @HttpCode(200)
-  async advance(@CurrentUser() user: SessionUser, @Param('roomId') roomId: string) {
+  async advance(@CurrentUser() user: SessionUser, @Param('roomId', new ParseUUIDPipe()) roomId: string) {
     const room = await this.game.advanceRoom(roomId, user.id);
     this.gateway.notifyRoom(room.code);
     return room;
@@ -143,7 +144,7 @@ export class GameController {
   @HttpCode(200)
   async leaderboard(
     @CurrentUser() user: SessionUser,
-    @Param('roomId') roomId: string,
+    @Param('roomId', new ParseUUIDPipe()) roomId: string,
     @Body() dto: LeaderboardDto,
   ) {
     const room = await this.game.setLeaderboard(roomId, user.id, dto.visible);
@@ -154,7 +155,7 @@ export class GameController {
   @Post(':roomId/reveal')
   @UseGuards(AuthGuard)
   @HttpCode(200)
-  async reveal(@CurrentUser() user: SessionUser, @Param('roomId') roomId: string) {
+  async reveal(@CurrentUser() user: SessionUser, @Param('roomId', new ParseUUIDPipe()) roomId: string) {
     const room = await this.game.revealRoom(roomId, user.id);
     this.gateway.notifyRoom(room.code);
     return room;
@@ -163,7 +164,7 @@ export class GameController {
   @Post(':roomId/close')
   @UseGuards(AuthGuard)
   @HttpCode(200)
-  async close(@CurrentUser() user: SessionUser, @Param('roomId') roomId: string) {
+  async close(@CurrentUser() user: SessionUser, @Param('roomId', new ParseUUIDPipe()) roomId: string) {
     const room = await this.game.closeRoom(roomId, user.id);
     this.gateway.notifyRoom(room.code);
     return room;
